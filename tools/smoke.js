@@ -242,6 +242,62 @@ ok(moved.npcs[0].species === 'zwergen', 'a saved race becomes the species of an 
 ok(moved.npcs[1].species === 'elfen', 'an inhabitant without one joins the village population');
 ok(!('race' in moved) && !('race' in moved.params) && !('race' in moved.npcs[0]), 'the old race key is gone');
 
+/* --- loading never loses the stored villages ----------------------------- */
+/* A small in-memory stand-in for localStorage; quota makes setItem fail. */
+function fakeStore(initialRaw, quotaFull) {
+  const data = {};
+  if (initialRaw != null) data[DD.storage.STORAGE_KEY] = initialRaw;
+  return {
+    data,
+    getItem: k => (k in data ? data[k] : null),
+    setItem: (k, v) => { if (quotaFull) throw new Error('quota'); data[k] = String(v); }
+  };
+}
+function loadFrom(store) {
+  const adapter = new DD.storage.LocalStorageAdapter();
+  adapter.store = store;
+  return adapter.load();
+}
+/* One broken inhabitant costs that inhabitant, not the whole document. */
+const withNull = loadFrom(fakeStore(JSON.stringify({ villages: [
+  { id: 'v1', seed: 's', race: 'elfen', npcs: [null, { id: 'p1', race: 'zwergen' }], houses: [] }, null
+] })));
+ok(!withNull.loadFailed && withNull.villages.length === 1, 'a null inhabitant does not drop the village list');
+ok(withNull.villages[0].npcs.length === 1 && withNull.villages[0].npcs[0].species === 'zwergen',
+  'the broken inhabitant is removed, the others are kept and renamed');
+/* Unreadable text is reported and copied, the original key stays untouched. */
+const garbage = '{"villages": [ {"id": "v1"';
+const brokenStore = fakeStore(garbage);
+const brokenLoad = loadFrom(brokenStore);
+ok(brokenLoad.loadFailed === true && brokenLoad.villages.length === 0, 'unreadable storage is reported as loadFailed');
+ok(brokenLoad.backedUp === true && brokenStore.data[DD.storage.BACKUP_KEY] === garbage, 'unreadable storage is copied to the backup key');
+ok(brokenStore.data[DD.storage.STORAGE_KEY] === garbage, 'loading does not touch the stored document');
+ok(brokenLoad.raw === garbage, 'the unreadable text is handed to the interface for download');
+const fullStore = loadFrom(fakeStore(garbage, true));
+ok(fullStore.loadFailed === true && fullStore.backedUp === false, 'a failed backup is reported, so the interface stops saving');
+ok(loadFrom(fakeStore('{"version":1}')).loadFailed === true, 'a document without a village list counts as unreadable');
+ok(!loadFrom(fakeStore(null)).loadFailed, 'nothing stored yet is a normal first start');
+
+/* --- import adds villages instead of replacing them ---------------------- */
+const mine = [JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(w0()))];
+function w0() { return DD.generateVillage({ seed: 'merge-2', size: 'weiler', region: 'moor', tone: 'duester', lang: 'de' }); }
+mine[1].id = 'v-other';
+const sameAgain = DD.storage.mergeVillages(mine, DD.storage.normalize(JSON.parse(JSON.stringify({ villages: mine }))).villages);
+ok(sameAgain.added.length === 0 && sameAgain.skipped === 2 && sameAgain.villages.length === 2,
+  're-importing one\'s own export changes nothing');
+const changed = JSON.parse(JSON.stringify(mine[0]));
+changed.day = 99;
+const foreign = JSON.parse(JSON.stringify(mine[1]));
+foreign.id = 'v-new';
+const mergedImport = DD.storage.mergeVillages(mine, [changed, foreign]);
+ok(mergedImport.villages.length === 4, 'imported villages are added to the existing ones: ' + mergedImport.villages.length);
+ok(mergedImport.villages[0] === mine[0] && mine[0].day === a.day, 'an existing village is never replaced');
+const clash = mergedImport.added.find(v => v.day === 99);
+ok(clash && clash.id !== mine[0].id && / \(Import\)$/.test(clash.name), 'a different village under a taken id gets a new id and a marked name');
+ok(mergedImport.added.some(v => v.id === 'v-new'), 'a village with a free id keeps it');
+ok(new Set(mergedImport.villages.map(v => v.id)).size === mergedImport.villages.length, 'all ids are unique after an import');
+ok(changed.id === mine[0].id && changed.name === mine[0].name, 'the imported objects themselves are not modified');
+
 console.log(failures === 0 ? 'ALLE PRUEFUNGEN BESTANDEN' : (failures + ' PRUEFUNGEN FEHLGESCHLAGEN'));
 console.log('Beispiel: ' + a.name + ', ' + a.npcs.length + ' Seelen, ' + a.houses.length + ' Haeuser, ' +
   a.relations.length + ' Beziehungen, ' + a.quests.length + ' Quests, ' + a.chronicle.length + ' Chronik');
