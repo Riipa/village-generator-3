@@ -56,7 +56,11 @@
       none: '—', entries: 'Einträge', people: 'Personen', questsCount: 'Quests',
       confirmDelete: 'Dieses Dorf wirklich löschen?',
       needNet: 'React konnte nicht geladen werden. Diese App braucht Internet für das React-Paket.',
-      dayWord: 'Tag', yearWord: 'Jahr'
+      dayWord: 'Tag', yearWord: 'Jahr',
+      importAdded: 'neu', importSkipped: 'schon vorhanden',
+      storageBroken: 'Deine gespeicherten Dörfer ließen sich nicht lesen. Sie wurden nicht überschrieben – eine Sicherungskopie liegt im Browser.',
+      storageBrokenNoBackup: 'Deine gespeicherten Dörfer ließen sich nicht lesen. Damit nichts verloren geht, wird erst wieder gespeichert, wenn du den alten Stand heruntergeladen hast.',
+      storageDownload: 'Alten Stand herunterladen'
     },
     en: {
       appTitle: 'Village Forge',
@@ -105,7 +109,11 @@
       none: '—', entries: 'entries', people: 'people', questsCount: 'quests',
       confirmDelete: 'Really delete this village?',
       needNet: 'React could not be loaded. This app needs internet for the React package.',
-      dayWord: 'Day', yearWord: 'Year'
+      dayWord: 'Day', yearWord: 'Year',
+      importAdded: 'new', importSkipped: 'already there',
+      storageBroken: 'Your saved villages could not be read. They were not overwritten – a backup copy is kept in the browser.',
+      storageBrokenNoBackup: 'Your saved villages could not be read. To keep them safe, nothing is saved until you have downloaded the old data.',
+      storageDownload: 'Download old data'
     }
   };
 

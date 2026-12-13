@@ -176,13 +176,21 @@
   /** The whole app. */
   function App() {
     const t = key => DD.locale.t(key);
-    const initial = DD.storage.load();
+    /* Read storage once, not on every render. */
+    const [initial] = useState(() => DD.storage.load());
     const [villages, setVillages] = useState(initial.villages);
     const [activeId, setActiveId] = useState(initial.settings.activeId);
     const [lang, setLang] = useState(initial.settings.lang || 'de');
     const [tab, setTab] = useState('overview');
     const [form, setForm] = useState(blankForm());
     const [notice, setNotice] = useState('');
+    /* Set when the stored document could not be read. The empty list on screen
+       is then not the user's data, so the first automatic save is skipped and,
+       if no backup copy could be made, saving waits until the old data has been
+       downloaded. */
+    const [broken, setBroken] = useState(
+      initial.loadFailed ? { raw: initial.raw, backedUp: initial.backedUp } : null);
+    const skipFirstSave = useRef(!!initial.loadFailed);
 
     /* Labels are read while the tree is being built, so the language has to be
        active before that: here for the stored setting on startup, and again
@@ -192,8 +200,15 @@
 
     /* Persist after every change, including the language and the open village. */
     useEffect(() => {
+      if (skipFirstSave.current) { skipFirstSave.current = false; return; }
+      if (broken && !broken.backedUp) return;
       DD.storage.save({ version: DD.storage.SCHEMA_VERSION, villages, settings: { lang, activeId } });
-    }, [villages, lang, activeId]);
+    }, [villages, lang, activeId, broken]);
+
+    const downloadBroken = () => {
+      DD.storage.downloadText(broken.raw, 'dorfschmiede-unlesbar.json');
+      setBroken(null);
+    };
 
     const active = villages.find(v => v.id === activeId) || villages[0] || null;
 
@@ -253,9 +268,14 @@
         try {
           const doc = DD.storage.normalize(JSON.parse(String(reader.result)));
           if (!doc.villages.length) { flash('JSON: ' + t('empty')); return; }
-          setVillages(doc.villages);
-          setActiveId(doc.villages[0].id);
-          flash(t('import') + ': ' + doc.villages.length);
+          /* Imported villages join the list; nothing that is already there is replaced. */
+          const merged = DD.storage.mergeVillages(villages, doc.villages);
+          if (merged.added.length) {
+            setVillages(merged.villages);
+            setActiveId(merged.added[0].id);
+          }
+          flash(t('import') + ': ' + merged.added.length + ' ' + t('importAdded') +
+            (merged.skipped ? ' · ' + merged.skipped + ' ' + t('importSkipped') : ''));
         } catch (err) {
           flash('JSON ✕');
         }
@@ -274,6 +294,11 @@
             form=${form} onForm=${patch => setForm(Object.assign({}, form, patch))}
             onCreate=${create} />
           <main className="content">
+            ${broken ? html`
+              <div className="notice warning">
+                <p>${t(broken.backedUp ? 'storageBroken' : 'storageBrokenNoBackup')}</p>
+                <button onClick=${downloadBroken}>${t('storageDownload')}</button>
+              </div>` : null}
             ${notice ? html`<p className="notice">${notice}</p>` : null}
             ${active ? html`
               <div className="village-head">

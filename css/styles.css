@@ -81,6 +81,12 @@ button.link { background: none; border: none; padding: 4px 2px; color: var(--acc
   background: var(--accent-soft); border: 1px solid var(--accent); color: #5b3a1b;
   border-radius: var(--radius); padding: 8px 12px;
 }
+/* Stored data could not be read: stays until the old data is downloaded. */
+.notice.warning {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: #f8e1dc; border-color: #b4483c; color: #6b1f17; margin-bottom: 12px;
+}
+.notice.warning p { margin: 0; flex: 1 1 260px; }
 .card {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 12px 14px; box-shadow: var(--shadow);
