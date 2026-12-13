@@ -1,0 +1,334 @@
+/* Dorfschmiede – interface styling.
+   Look: neutral, modern, tabular (this is a GM tool first). Fantasy shows up
+   only as warm paper tones and a rust accent, never as decoration.
+   Sections: 1 tokens 2 base 3 chrome 4 forms 5 lists & tables 6 meters
+   7 badges & chips 8 maps & plans 9 quests 10 chronicle 11 responsive */
+
+/* 1. tokens ------------------------------------------------------------- */
+:root {
+  --bg: #f4f1ea;
+  --panel: #fffdf9;
+  --panel-2: #faf6ee;
+  --ink: #23262b;
+  --muted: #5c6068;
+  --line: #ddd6c8;
+  --line-soft: #eae4d8;
+  --accent: #8c5a2b;
+  --accent-soft: #f0e3d4;
+  --good: #2f7d4f;
+  --mid: #b8862f;
+  --bad: #a3392f;
+  --info: #3f6c9b;
+  --radius: 6px;
+  --shadow: 0 1px 2px rgba(35, 38, 43, .07);
+  --row-height: 34px;
+}
+
+/* 2. base --------------------------------------------------------------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+h1, h2, h3, h4 { margin: 0 0 .4em; line-height: 1.25; font-weight: 600; }
+h1 { font-size: 20px; }
+h2 { font-size: 18px; }
+h3 { font-size: 16px; }
+h4 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+p { margin: .35em 0; }
+a { color: var(--accent); }
+.muted, .hint { color: var(--muted); }
+.hint { font-size: 13px; }
+.count { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+.empty, .empty-inline { color: var(--muted); font-style: italic; padding: 12px 0; }
+.hidden-file { display: none; }
+
+button {
+  font: inherit; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 5px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover { background: #7a4e24; color: #fff; }
+button.link { background: none; border: none; padding: 4px 2px; color: var(--accent); text-decoration: underline; }
+
+/* 3. chrome ------------------------------------------------------------- */
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 20;
+}
+.brand h1 { letter-spacing: .01em; }
+.brand p { margin: 0; font-size: 13px; color: var(--muted); }
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.body {
+  flex: 1; display: grid; grid-template-columns: 300px minmax(0, 1fr);
+  gap: 18px; padding: 18px; max-width: 1500px; width: 100%; margin: 0 auto;
+}
+.sidebar {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px; align-self: start; position: sticky; top: 78px; box-shadow: var(--shadow);
+}
+.content { min-width: 0; }
+.village-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.village-head h2 { font-size: 22px; }
+.seed { font-size: 13px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+.notice {
+  background: var(--accent-soft); border: 1px solid var(--accent); color: #5b3a1b;
+  border-radius: var(--radius); padding: 8px 12px;
+}
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px 14px; box-shadow: var(--shadow);
+  /* A grid child must be allowed to shrink below its content, otherwise a long
+     table cell widens the card and it runs into the card next to it. */
+  min-width: 0;
+}
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.grid.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+/* One card across the whole grid row: the village plan is the wide element, so
+   the two long tables get a row of their own, side by side. */
+.grid.two > .span-all { grid-column: 1 / -1; }
+/* Pair wrapper for those two tables: they split the row while each of them has
+   room for its words, and stack into one column as soon as it would be tight. */
+.grid.two > .table-pair {
+  grid-column: 1 / -1;
+  display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+}
+
+/* village list in the sidebar */
+.village-list { list-style: none; margin: 0 0 14px; padding: 0; }
+.village-list li {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px;
+  padding: 6px 6px; border-radius: var(--radius); border: 1px solid transparent;
+}
+.village-list li.active { background: var(--accent-soft); border-color: #e0cdb6; }
+.village-list li.empty { display: block; color: var(--muted); font-style: italic; }
+.village-name {
+  background: none; border: none; padding: 0; text-align: left;
+  font-weight: 600; font-size: 15px; color: var(--ink);
+}
+.village-name:hover { color: var(--accent); }
+.village-meta { grid-column: 1 / 2; font-size: 12px; color: var(--muted); }
+.village-tools { grid-row: 1 / 3; display: flex; gap: 4px; }
+.village-tools button { padding: 2px 6px; font-size: 13px; }
+
+/* tabs and the day bar */
+.simbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 8px 10px; margin-bottom: 12px;
+}
+.sim-date { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sim-buttons { display: flex; gap: 6px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.tab {
+  border: 1px solid transparent; border-bottom: none; border-radius: var(--radius) var(--radius) 0 0;
+  background: none; padding: 7px 12px;
+}
+.tab:hover { color: var(--accent); }
+.tab.active {
+  background: var(--panel); border-color: var(--line);
+  color: var(--accent); font-weight: 600; box-shadow: 0 1px 0 var(--panel);
+}
+
+/* 4. forms -------------------------------------------------------------- */
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+.field > span { font-weight: 600; }
+.field.inline { flex-direction: row; align-items: center; gap: 6px; }
+.field input, .field select, .filters input {
+  font: inherit; color: var(--ink); background: #fff;
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 5px 7px; min-width: 0;
+}
+.field input:focus, .field select:focus, .filters input:focus, .inline-edit:focus {
+  outline: 2px solid var(--accent-soft); border-color: var(--accent);
+}
+.field-row { display: flex; gap: 8px; align-items: end; margin-top: 8px; }
+.field-row .field { flex: 1; }
+.create-form .field { margin-bottom: 8px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.filters input[type="search"] { flex: 1; min-width: 180px; }
+.check { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.inline-edit {
+  font: inherit; background: transparent; border: 1px solid transparent;
+  border-radius: 4px; padding: 2px 4px; width: 100%;
+}
+.inline-edit:hover { border-color: var(--line); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+
+/* 5. lists & tables ---------------------------------------------------- */
+.table { width: 100%; border-collapse: collapse; background: var(--panel); }
+.table th, .table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line-soft); }
+.table th {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+  border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.table td { vertical-align: top; }
+.table.wide { font-size: 14px; }
+.table tbody tr.row { cursor: pointer; }
+.table tbody tr.row:hover { background: var(--panel-2); }
+.table tbody tr.row.open { background: var(--accent-soft); }
+.table tr.detail td { background: var(--panel-2); border-bottom: 1px solid var(--line); }
+.table tr.detail h4 { margin: 12px 0 4px; }
+
+/* Tables with long free-text cells (house notes, building notes): the columns
+   follow their content instead of a fixed percentage. A percentage in a card
+   this narrow leaves less room than the longest word needs, which is how
+   "HausNr." and "reparaturbeduerftig" ended up cut in half and how the two
+   headings ran into each other. Headings may wrap between words, and a body
+   word breaks only when it does not fit on a line of its own. */
+.houses-table th, .buildings-table th { white-space: normal; }
+.houses-table td, .buildings-table td { overflow-wrap: break-word; }
+/* Inhabitants who are not of the village population are easy to spot. */
+.table td.foreign { color: var(--accent); font-weight: 600; }
+
+/* The citizen name doubles as the expand control: it looks like plain cell
+   text but stays a real button, so it also works with keyboard and touch. */
+.table .row-toggle {
+  background: none; border: 0; padding: 0; font: inherit;
+  color: inherit; text-align: left;
+}
+.table .row-toggle:hover, .table .row-toggle:focus-visible { color: var(--accent); }
+
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; margin: 6px 0; }
+.facts dt { color: var(--muted); font-size: 13px; }
+.facts dd { margin: 0; }
+.facts.tight { gap: 2px 10px; font-size: 14px; }
+.fact-pair { display: contents; }
+dl.facts dd.secret { font-style: italic; }
+
+.bullets, .rumors, .people, .quests-mini, .rel-list, .guest-list, .menu { margin: 4px 0; padding-left: 18px; }
+.bullets li, .rumors li, .quests-mini li { margin: 3px 0; }
+.people { list-style: none; padding: 0; }
+.people li {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline;
+  padding: 5px 0; border-bottom: 1px solid var(--line-soft);
+}
+.rel-list { list-style: none; padding: 0; }
+.rel-list li { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; }
+.rumor { border-left: 3px solid var(--mid); padding-left: 8px; font-style: italic; }
+
+/* 6. meters ------------------------------------------------------------ */
+.meter { display: grid; grid-template-columns: 130px 1fr 34px; gap: 8px; align-items: center; margin: 4px 0; }
+.meter-label { font-size: 13px; color: var(--muted); }
+.meter-track { display: block; height: 8px; background: #e8e1d4; border-radius: 999px; overflow: hidden; }
+.meter-fill { display: block; height: 100%; border-radius: 999px; }
+.meter-fill.good { background: var(--good); }
+.meter-fill.mid { background: var(--mid); }
+.meter-fill.bad { background: var(--bad); }
+.meter-value { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 7. badges & chips --------------------------------------------------- */
+.badge {
+  display: inline-block; padding: 1px 8px; border-radius: 999px;
+  font-size: 12px; background: #ece6da; color: #4a4a44; white-space: nowrap;
+}
+.badge-friend, .badge-kin { background: #e2eee5; color: #265c3b; }
+.badge-feud, .badge-suspicion { background: #f4e0dd; color: #7d2b23; }
+.badge-debt, .badge-patron { background: #e9e5f0; color: #4b3f66; }
+.badge-romance { background: #f6e4ec; color: #7c3150; }
+.badge-mentor, .badge-neighbor { background: #e6ecf3; color: #33526f; }
+.badge-low { background: #e2eee5; color: #265c3b; }
+.badge-mid { background: #f4ecd8; color: #6f5417; }
+.badge-high { background: #f4e0dd; color: #7d2b23; }
+
+.chip {
+  display: inline-block; margin: 2px 4px 2px 0; padding: 2px 8px;
+  border: 1px solid var(--line); border-radius: 999px; font-size: 13px; background: #fff;
+}
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* trait chips: colour = moral rating, dashed = very rare draw */
+.chip.trait { background: var(--panel-2); }
+.chip.trait.pos { background: #e6f0e8; border-color: #b9d5c2; color: #24563a; }
+.chip.trait.neu { background: #eeeade; border-color: #d8d2c2; color: #4f4c43; }
+.chip.trait.neg { background: #f6e3e0; border-color: #e0bdb7; color: #7a2b23; }
+.chip.trait.rare { border-style: dashed; border-width: 2px; font-weight: 600; }
+.chip.trait.unknown { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.traits { display: flex; flex-wrap: wrap; }
+.trait-legend { margin: 0 0 8px; }
+
+/* 8. maps & plans ----------------------------------------------------- */
+.map-wrap, .graph-wrap { background: var(--panel); }
+.village-map, .relation-graph, .tavern-plan { width: 100%; height: auto; display: block; }
+.road { fill: #e9e2d4; }
+.road-edge { stroke: #cfc6b4; stroke-dasharray: 4 4; }
+.road-label { font-size: 11px; fill: var(--muted); }
+.plot { cursor: pointer; }
+.plot.house circle { fill: #cdbfa6; stroke: #8d8271; }
+.plot.building circle { fill: var(--accent); stroke: #6b4520; }
+.plot:hover circle { stroke-width: 2; }
+.plot.active circle { stroke: var(--info); stroke-width: 3; }
+.plot-icon { font-size: 12px; }
+.plot-num { font-size: 9px; fill: #453e31; }
+.map-legend, .graph-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 0; padding: 0; font-size: 13px; color: var(--muted); }
+.dot, .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.dot.house { background: #cdbfa6; }
+.dot.building { background: var(--accent); }
+
+.relation-graph .edge { stroke-width: 1.4; opacity: .8; }
+.relation-graph .node { cursor: pointer; }
+.relation-graph .node circle { fill: #fffdf9; stroke: #8d8271; }
+.relation-graph .node:hover circle { stroke: var(--accent); }
+.relation-graph .node.center circle { fill: var(--accent); stroke: var(--accent); }
+.node-label { font-size: 9px; fill: #4b4b44; }
+
+.tavern-plan .room { fill: var(--panel-2); stroke: var(--line); }
+.tavern-plan .bar { fill: #ded2bd; stroke: #b3a488; }
+.tavern-plan .kitchen { fill: #e8e1d4; stroke: #b3a488; }
+.plan-label { font-size: 11px; fill: #4b4b44; }
+.tavern-plan .table circle { fill: #e7ddcb; stroke: #9c8f76; }
+.tavern-plan .table { cursor: pointer; }
+.tavern-plan .table.active circle { stroke: var(--accent); stroke-width: 3; }
+.table-num { font-size: 11px; fill: #4b4b44; }
+.guest { fill: var(--info); stroke: #2c4d70; }
+.order { font-variant-numeric: tabular-nums; }
+.guest-list .mood { color: var(--muted); font-size: 13px; }
+
+/* menu board */
+.menu-group { margin-bottom: 12px; }
+.menu-group h4 { margin-bottom: 4px; }
+.menu-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 3px 0; border-bottom: 1px dashed var(--line-soft); }
+.menu-line .dish { font-weight: 600; }
+.menu-line .price { font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+.menu-line .dish-desc { grid-column: 1 / 3; font-size: 13px; color: var(--muted); }
+
+/* 9. quests ----------------------------------------------------------- */
+.quest-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.quest {
+  background: var(--panel); border: 1px solid var(--line); border-left-width: 4px;
+  border-radius: var(--radius); padding: 10px 12px; box-shadow: var(--shadow);
+}
+.quest-open { border-left-color: var(--mid); }
+.quest-taken { border-left-color: var(--info); }
+.quest-done { border-left-color: var(--good); }
+.quest-failed { border-left-color: var(--bad); }
+.quest h4 { margin: 0 0 6px; color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 15px; }
+.quest-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.quests-mini li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+
+/* 10. chronicle ------------------------------------------------------- */
+.chronicle { list-style: none; margin: 0; padding: 0; }
+.chronicle li {
+  display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px;
+  padding: 5px 8px; border-left: 3px solid var(--line); border-bottom: 1px solid var(--line-soft);
+}
+.chronicle .day { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.entry-relation { border-left-color: var(--info); }
+.entry-quest { border-left-color: var(--mid); }
+.entry-life { border-left-color: var(--bad); }
+.entry-weather { border-left-color: #9c8f76; }
+.entry-festival { border-left-color: var(--good); }
+.entry-note { border-left-color: var(--accent); }
+
+/* 11. responsive ------------------------------------------------------ */
+@media (max-width: 980px) {
+  .body { grid-template-columns: 1fr; }
+  .sidebar { position: static; }
+  .topbar { flex-direction: column; align-items: flex-start; }
+  .chronicle li { grid-template-columns: 1fr; gap: 2px; }
+}

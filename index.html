@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dorfschmiede – D&D-Dorfwerkstatt</title>
+  <meta name="description" content="Dorf, Bürger, Beziehungen, Kneipe und Miniquests für die eigene D&D-Runde – aus einem Seed, über Tage simuliert." />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="root"></div>
+  <noscript>
+    <p>Diese Seite braucht JavaScript. Bitte aktiviere es, um ein Dorf anzulegen.</p>
+  </noscript>
+
+  <!-- React without a build step: UMD builds plus htm for the html`...` tag.
+       Load order matters: data files define DD.util.bi, the core needs the data,
+       the UI needs React/htm, and app.js mounts last. -->
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+
+  <!-- Data first (names.js defines DD.util.bi used by every other data file). -->
+  <script src="js/data/names.js"></script>
+  <script src="js/data/society.js"></script>
+  <script src="js/data/tavern.js"></script>
+  <script src="js/data/stories.js"></script>
+  <script src="js/data/species.js"></script>
+  <script src="js/data/config.js"></script>
+
+  <!-- Pure logic core: no DOM, same seed gives the same village. -->
+  <script src="js/core/rng.js"></script>
+  <script src="js/core/locale.js"></script>
+  <script src="js/core/calendar.js"></script>
+  <script src="js/core/quests.js"></script>
+  <script src="js/core/generator.js"></script>
+  <script src="js/core/simulation.js"></script>
+  <script src="js/core/storage.js"></script>
+
+  <!-- Interface. -->
+  <script src="js/ui/common.js"></script>
+  <script src="js/ui/villageMap.js"></script>
+  <script src="js/ui/relationGraph.js"></script>
+  <script src="js/ui/tavernPanel.js"></script>
+  <script src="js/ui/tabs.js"></script>
+  <script src="js/ui/app.js"></script>
+
+  <script>DD.mount();</script>
+</body>
+</html>
