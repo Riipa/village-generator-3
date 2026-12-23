@@ -9,8 +9,8 @@
 
     /**
      * Trades. Fields:
-     *  essential  1 = the village must have exactly one holder of this trade
-     *  weight     relative chance when filling the population
+     *  essential  1 = the village must have at least one holder of this trade
+     *  weight     relative chance when filling the population; 0 = never drawn
      *  regions    whitelist; omitted = available everywhere
      *  tone       whitelist; omitted = available in every tone
      *  faction    fixed allegiance, otherwise drawn from FACTION_WEIGHTS

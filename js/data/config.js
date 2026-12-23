@@ -64,7 +64,7 @@
     /* Relation types that become harsher the more the tone is grim. */
     conflictTypes: ['feud', 'suspicion'],
 
-    /* How many relations of a type are generated at most per attempt loop. */
+    /* Upper bound for the relations of one type. */
     relationAttempts: 300,
 
     /* Tavern: tables scale with the number of houses. */
@@ -83,6 +83,7 @@
     /* Daily simulation chances. Lists hold one value per level of
        intervention (0 = off, 1 = flavour, 2 = living world). */
     simTuning: {
+      meterDrift: [0, 1, 2],       /* pull back towards the village's normal state per day */
       secondRelationChance: 0.5,   /* one relation beat a day, sometimes two */
       weatherChance: 0.45,
       questChance: [0, 0.06, 0.12],

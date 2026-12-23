@@ -81,8 +81,8 @@
   /* --- names ------------------------------------------------------------- */
 
   /**
-   * Draws a family name that is not used by another household yet.
-   * Falls back to a numbered name if the pool is exhausted.
+   * Draws a family name that is not used by another household yet. Once the
+   * pool is exhausted the names are numbered ("Vogt 2").
    */
   function rollSurname(rng, taken) {
     const pool = names().surnames[DD.locale.getLang()] || names().surnames.de;
@@ -90,7 +90,11 @@
       const surname = rng.pick(pool);
       if (!taken.has(surname)) { taken.add(surname); return surname; }
     }
-    return rng.pick(pool) + ' ' + rng.int(2, 9);
+    const base = rng.pick(pool);
+    let number = 2;
+    while (taken.has(base + ' ' + number)) number++;
+    taken.add(base + ' ' + number);
+    return base + ' ' + number;
   }
 
   /** First name matching the sex ('m' or 'w'), in the current language. */
@@ -106,23 +110,24 @@
            (!entry.tone || entry.tone.indexOf(tone) >= 0);
   }
 
-  /** Trades that exist in this region and tone. */
+  /** Trades an adult can hold in this region and tone; weight 0 is never drawn. */
   function tradePool(region, tone) {
-    return soc().professions.filter(p => isAvailable(p, region, tone));
+    return soc().professions.filter(p => p.weight > 0 && isAvailable(p, region, tone));
   }
 
   /** Trade record by id. */
   function tradeById(id) { return soc().professions.find(p => p.id === id); }
 
   /**
-   * Trade for one inhabitant: the regional pool, but with a chance to take one
-   * of the trades their species is known for (dwarves smith, halflings brew).
+   * Trade for one inhabitant, drawn by weight so that farmers are common and
+   * scribes are not. There is a chance to take one of the trades their species is known for (dwarves smith, halflings brew).
    * Trades the region does not allow are simply not in the pool.
    */
   function rollTrade(rng, species, trades) {
-    if (!species.trades.length || !rng.chance(speciesData().tradeBoostChance)) return rng.pick(trades);
-    const pool = trades.filter(p => species.trades.indexOf(p.id) >= 0);
-    return pool.length ? rng.pick(pool) : rng.pick(trades);
+    const favoured = species.trades.length && rng.chance(speciesData().tradeBoostChance)
+      ? trades.filter(p => species.trades.indexOf(p.id) >= 0)
+      : [];
+    return rng.weighted((favoured.length ? favoured : trades).map(p => [p, p.weight]));
   }
 
   /* --- character --------------------------------------------------------- */
@@ -151,10 +156,11 @@
    * Rolls one founding villager.
    * role: 'haupt' head of household, 'partner' second adult,
    *       'kind' child, 'ledig' single adult (lodger, servant, grown child)
+   * secretChance: how likely an adult carries a secret, set by the tone
    * age:  optional, settled elsewhere (a partner close to the head); without it
    *       the age is rolled for the role
    */
-  function rollPerson(rng, { id, surname, houseId, role, trade, species, age }) {
+  function rollPerson(rng, { id, surname, houseId, role, trade, species, secretChance, age }) {
     const lang = DD.locale.getLang();
     const C = cfg();
     const sex = rng.chance(0.5) ? 'm' : 'w';
@@ -179,7 +185,7 @@
          valence/rarity data stays available for the interface. */
       traits: rollTraits(rng, stage),
       quirks: rng.chance(0.7) ? [rng.pick(soc().quirks[lang])] : [],
-      secret: !isChild && rng.chance(0.45) ? rollBackstory(rng, soc().secrets, stage) : '',
+      secret: !isChild && rng.chance(secretChance) ? rollBackstory(rng, soc().secrets, stage) : '',
       goal: rollBackstory(rng, soc().goals, stage),
       householdRole: role,
       houseId,

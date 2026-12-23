@@ -38,7 +38,7 @@
   function layout(rng, count) {
     const M = cfg().map;
     const span = M.width - 2 * M.marginX;
-    const step = Math.max(24, Math.floor(span / Math.ceil(count / 2)));
+    const step = Math.floor(span / Math.ceil(count / 2));
     const points = [];
     for (let i = 0; i < count; i++) {
       const along = M.marginX + 24 + Math.floor(i / 2) * step;
@@ -72,17 +72,14 @@
     };
   }
 
-  /** Starting values for morale, supply and the other village meters. */
-  function rollMeters(rng, profile, tone) {
-    const [morale, supply, security, faith, noble] = profile.meters;
-    const roll = (base, shift, spread) => clamp(base + shift + rng.int(-spread, spread), 5, 95);
-    return {
-      morale: roll(morale, tone.morale, 5),
-      supply: roll(supply, tone.supply, 5),
-      security: roll(security, tone.security, 5),
-      faith: roll(faith, 0, 8),
-      noble: roll(noble, 0, 8)
-    };
+  /** Starting values for morale, supply and the other meters, near the baseline. */
+  function rollMeters(rng, base) {
+    const spread = { morale: 5, supply: 5, security: 5, faith: 8, noble: 8 };
+    const meters = {};
+    Object.keys(spread).forEach(key => {
+      meters[key] = clamp(base[key] + rng.int(-spread[key], spread[key]), 5, 95);
+    });
+    return meters;
   }
 
   /**
@@ -119,7 +116,8 @@
 
     const moveIn = (house, person) => {
       const npc = P.rollPerson(rng, Object.assign({
-        id: 'p' + (npcs.length + 1), surname: house.surname, houseId: house.id
+        id: 'p' + (npcs.length + 1), surname: house.surname, houseId: house.id,
+        secretChance: o.toneProfile.secretChance
       }, person));
       npcs.push(npc);
       house.members.push(npc.id);
@@ -147,18 +145,22 @@
       };
       houses.push(house);
 
+      /* Every later house still needs its head, so those places stay reserved. */
+      const reserved = o.houses - h - 1;
+      const hasRoom = () => npcs.length + reserved < o.pop;
+
       /* The head of the household sets the species for everyone living there. */
       const species = foreigners.plan[h] || o.species;
       const head = moveIn(house, { role: 'haupt', trade: P.rollTrade(rng, species, trades), species });
 
-      if (sizes[h] >= 2 && rng.chance(odds.partnerChance)) {
+      if (sizes[h] >= 2 && hasRoom() && rng.chance(odds.partnerChance)) {
         const trade = rng.chance(odds.partnerOwnTradeChance)
           ? P.rollTrade(rng, species, trades)
           : P.tradeById('hauswart');
         moveIn(house, { role: 'partner', trade, species, age: P.rollPartnerAge(rng, head.age, species) });
       }
 
-      for (let k = 3; k <= sizes[h] && npcs.length < o.pop; k++) {
+      for (let k = 3; k <= sizes[h] && hasRoom(); k++) {
         const isChild = rng.chance(odds.childChance);
         const trade = isChild ? P.tradeById('kinder') : P.rollTrade(rng, species, trades);
         moveIn(house, { role: isChild ? 'kind' : 'ledig', trade, species });
@@ -204,9 +206,7 @@
       rng.sample(pool.filter(b => !b.essential), profile.extra + profile.essential));
     const plots = layout(rng.fork('b'), chosen.length);
     const buildings = chosen.map((b, i) => {
-      const name = b.id === 'kneipe'
-        ? rng.pick(DD.DATA.tavern.innNames[DD.locale.getLang()])
-        : (rng.chance(0.3), b.name);
+      const name = b.id === 'kneipe' ? rng.pick(DD.DATA.tavern.innNames[DD.locale.getLang()]) : b.name;
       return {
         id: 'b' + (i + 1), type: b.id, name,
         ownerId: null,
@@ -282,20 +282,26 @@
    * Same seed and options always produce the same village (apart from its id).
    */
   function generateVillage(opts) {
-    if (opts && opts.lang) DD.locale.setLang(opts.lang);
-    const o = resolveOptions(opts);
+    return DD.locale.withLang((opts && opts.lang) || DD.locale.getLang(), () => rollVillage(resolveOptions(opts)));
+  }
+
+  function rollVillage(o) {
     const rng = new DD.Rng([o.seed, o.region, o.size, o.species.id, o.outsiderShare].join('|'));
     const trades = P.tradePool(o.region, o.tone);
+    /* Always rolled, even when a name was given: otherwise the same seed would
+       hold different people with and without a typed name, and a reset (which
+       passes the current name) would replace the population. */
+    const rolledName = composeVillageName(rng);
 
     const village = {
       id: 'v' + Date.now().toString(36) + rng.int(100, 999),
       seed: o.seed, lang: DD.locale.getLang(),
-      name: o.name || composeVillageName(rng),
+      name: o.name || rolledName,
       size: o.size, region: o.region, tone: o.tone,
       species: o.species.id, outsiderShare: o.outsiderShare,
       day: 0, intensity: 1, questSeq: 0,
       params: { houses: o.houses, pop: o.pop, species: o.species.id, outsiderShare: o.outsiderShare },
-      meters: rollMeters(rng, o.profile, o.toneProfile),
+      meters: rollMeters(rng, DD.simulation.meterBaseline(o)),
       npcs: [], houses: [], buildings: [], relations: [],
       tavern: null, quests: [], chronicle: [], rumors: [], eventsSeen: 0
     };

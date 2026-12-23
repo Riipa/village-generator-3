@@ -39,7 +39,7 @@
     const regularCount = clamp(
       Math.round(village.params.pop / C.regulars.perPopulation), C.regulars.min, C.regulars.max);
     const regulars = rng.sample(
-      village.npcs.filter(n => n.alive && n.age >= 15 && n.favoritePlace === 'tavern'),
+      village.npcs.filter(n => DD.people.isAdult(village, n) && n.favoritePlace === 'tavern'),
       regularCount
     ).map(n => n.id);
 
@@ -47,7 +47,7 @@
       buildingId: building ? building.id : null,
       name: building ? building.name : rng.pick(data().innNames[lang]),
       innkeeperId: innkeeper ? innkeeper.id : null,
-      founded: rng.int(6, 40) * 30,     /* day the inn is said to have opened */
+      founded: rng.int(6, 40) * 30,     /* days the inn was already open on day 0 */
       trait: rng.pick(data().innTraits[lang]),
       houseRules: rng.sample(data().houseRules[lang], C.houseRuleCount),
       rooms: data().rooms[lang].slice(0, rng.int(C.roomCount[0], C.roomCount[1])),
@@ -83,7 +83,7 @@
     }
     tavern.seats = seats;
     tavern.specials = rollSpecials(rng, tavern.menu);
-    if (rng.chance(0.6)) tavern.dayRumor = DD.rumors.roll(village, rng, 1)[0];
+    if (rng.chance(0.6)) tavern.dayRumor = DD.rumors.roll(village, rng, 1)[0] || '';
   }
 
   DD.tavern = { createTavern, seatTables };

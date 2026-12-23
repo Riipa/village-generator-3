@@ -1,12 +1,12 @@
 /* Mini quests: short hooks, either seeded at village creation or sprung from
-   the simulation. A quest stores no translated text: it keeps the template
-   reference (titleDe/titleEn, placeKey) so the same quest reads correctly in
-   both interface languages. */
+   the simulation. A quest stores its texts in both languages, so it reads
+   correctly whichever one the interface shows. */
 (function (global) {
   'use strict';
   const DD = global.DD || (global.DD = {});
   const stories = () => DD.DATA.stories;
-  const { fullName } = DD.util;
+  const { fullName, fillBoth } = DD.util;
+  const bi = DD.util.bi;
 
   /** Quest ids are unique per village and stable across saves. */
   function nextId(v) {
@@ -20,17 +20,12 @@
     return p ? p[lang || DD.locale.getLang()] : '';
   }
 
-  /** Replaces {a} {b} {place} {night} {child} {building} placeholders. */
-  function fill(str, map) {
-    return String(str).replace(/\{(\w+)\}/g, (m, k) => (map[k] != null ? map[k] : m));
-  }
-
   /**
    * Chooses the quest giver: a living adult whose trade matches the template,
    * any living adult if the village has nobody of that trade.
    */
   function pickGiver(v, rng, wantedTrades) {
-    const pool = v.npcs.filter(n => n.alive && n.age >= 15 && n.householdRole !== 'kind');
+    const pool = DD.people.livingAdults(v);
     const match = pool.filter(n => wantedTrades.indexOf(n.job) >= 0);
     return rng.pick(match.length ? match : pool);
   }
@@ -42,16 +37,15 @@
    * Returns the quest object.
    */
   function rollQuest(v, rng, opts) {
-    const lang = DD.locale.getLang();
     const o = opts || {};
     const tpl = o.tpl || rng.pick(stories().questTemplates);
     const giver = pickGiver(v, rng, tpl.giver);
     const other = rng.pick(v.npcs.filter(n => n.alive && n.id !== (giver && giver.id)));
-    const map = {
-      place: placeText(tpl.place, lang),
-      a: giver ? giver.first : 'jemand',
-      b: other ? other.first : 'der Nachbar'
-    };
+    const hint = fillBoth(tpl.hint, {
+      place: stories().questPlaces[tpl.place],
+      a: giver ? giver.first : bi('jemand', 'someone'),
+      b: other ? other.first : bi('der Nachbar', 'the neighbour')
+    });
     const quest = {
       id: nextId(v),
       titleDe: tpl.t.de, titleEn: tpl.t.en,
@@ -60,8 +54,7 @@
       placeKey: tpl.place,
       difficulty: tpl.diff,
       reward: tpl.reward,
-      hintDe: fill(tpl.hint.de, map),
-      hintEn: fill(tpl.hint.en, map),
+      hintDe: hint.de, hintEn: hint.en,
       status: 'open',
       createdDay: v.day,
       dueDay: v.day + rng.int(4, 30),
@@ -69,6 +62,11 @@
     };
     v.quests.push(quest);
     return quest;
+  }
+
+  /** Rolls an extra hook on request; every press of the button gives another one. */
+  function rollExtra(v) {
+    return rollQuest(v, new DD.Rng(DD.simulation.streamSeed(v) + '|q' + v.day + '|' + v.quests.length));
   }
 
   /** Adds the starting quests to a fresh village (count comes from the size class). */
@@ -86,5 +84,5 @@
     return quest;
   }
 
-  DD.quests = { rollQuest, seedQuests, setStatus, fill, placeText };
+  DD.quests = { rollQuest, rollExtra, seedQuests, setStatus, placeText };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -19,5 +19,30 @@
     return person ? fullName(person) : '?';
   }
 
-  DD.util = Object.assign(DD.util || {}, { clamp, fullName, findPerson, nameOf });
+  /**
+   * Replaces {placeholders} in one string. A value may be a bilingual
+   * { de, en } pair; lang picks the side that belongs into this sentence.
+   */
+  function fill(str, map, lang) {
+    return String(str).replace(/\{(\w+)\}/g, (token, key) => {
+      const value = map[key];
+      if (value == null) return token;
+      return typeof value === 'object' ? value[lang] : value;
+    });
+  }
+
+  /** Fills both sides of a bilingual template. */
+  function fillBoth(template, map) {
+    return { de: fill(template.de, map, 'de'), en: fill(template.en, map, 'en') };
+  }
+
+  /** Draws the same entry from two parallel lists { de: [...], en: [...] }. */
+  function pickBoth(rng, lists) {
+    const i = rng.int(0, lists.de.length - 1);
+    return { de: lists.de[i], en: lists.en[i] };
+  }
+
+  DD.util = Object.assign(DD.util || {}, {
+    clamp, fullName, findPerson, nameOf, fill, fillBoth, pickBoth
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

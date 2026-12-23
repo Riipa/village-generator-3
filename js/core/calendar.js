@@ -1,7 +1,7 @@
 /* Village calendar.
    A fantasy calendar keeps the sheet independent of the real world: 30 days per
    month, 12 months per year, counting from the year 1501. Day 0 is the day the
-   village was rolled. */
+   village was rolled; days before that are negative. */
 (function (global) {
   'use strict';
   const DD = global.DD || (global.DD = {});
@@ -9,11 +9,13 @@
 
   /** Splits an absolute day count into { dayOfMonth, monthIndex, year }. */
   function dateOf(day) {
-    const d = Math.max(0, Math.floor(day));
+    const yearDays = MONTH_DAYS * MONTHS_PER_YEAR;
+    const years = Math.floor(day / yearDays);
+    const rest = Math.floor(day) - years * yearDays;
     return {
-      dayOfMonth: (d % MONTH_DAYS) + 1,
-      monthIndex: Math.floor(d / MONTH_DAYS) % MONTHS_PER_YEAR,
-      year: YEAR_BASE + Math.floor(d / (MONTH_DAYS * MONTHS_PER_YEAR))
+      dayOfMonth: (rest % MONTH_DAYS) + 1,
+      monthIndex: Math.floor(rest / MONTH_DAYS),
+      year: YEAR_BASE + years
     };
   }
 
@@ -39,8 +41,5 @@
     return 'autumn';
   }
 
-  /** Positive number of days between two absolute days. */
-  function daysBetween(from, to) { return Math.max(0, to - from); }
-
-  DD.calendar = { dateOf, formatDate, seasonOf, daysBetween, MONTH_DAYS, MONTHS_PER_YEAR, YEAR_BASE };
+  DD.calendar = { dateOf, formatDate, seasonOf, MONTH_DAYS, MONTHS_PER_YEAR, YEAR_BASE };
 })(typeof window !== 'undefined' ? window : globalThis);

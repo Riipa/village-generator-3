@@ -114,6 +114,13 @@
   /** Sets the UI language; anything other than "en" falls back to German. */
   function setLang(l) { current = (l === 'en') ? 'en' : 'de'; }
 
+  /** Runs fn with another language active and restores the current one afterwards. */
+  function withLang(lang, fn) {
+    const before = current;
+    setLang(lang);
+    try { return fn(); } finally { current = before; }
+  }
+
   /** Returns the active UI language. */
   function getLang() { return current; }
 
@@ -127,11 +134,5 @@
     return value[current] || value.de || value.en || '';
   }
 
-  /** Lists the languages the interface can be shown in. */
-  function languages() { return ['de', 'en']; }
-
-  DD.locale = { setLang, getLang, languages, t, text, LABELS };
-  /* Short aliases used throughout the UI code. */
-  DD.t = t;
-  DD.L = text;
+  DD.locale = { setLang, getLang, withLang, t, text, LABELS };
 })(typeof window !== 'undefined' ? window : globalThis);
