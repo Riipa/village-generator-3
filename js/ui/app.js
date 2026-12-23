@@ -1,4 +1,4 @@
-﻿/* Application root.
+/* Application root.
    Holds the list of villages, the selected village, the active tab and the
    interface language; writes everything to the storage adapter after each
    change. Villages are mutated in place (they are plain data), and `touch()`
