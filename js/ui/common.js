@@ -4,17 +4,16 @@
 (function (global) {
   'use strict';
   const DD = global.DD || (global.DD = {});
-  const { useState } = React;
+  const { useState, useEffect } = React;
   const html = htm.bind(React.createElement);
-
-  DD.ui = DD.ui || {};
+  const { nameOf, findPerson } = DD.util;
 
   /** Interface label in the current language. */
   const t = key => DD.locale.t(key);
   /** Resolve a bilingual data value ({de, en}). */
   const L = value => DD.locale.text(value);
 
-  /** Meter name -> css class, used for the coloured bars in the overview. */
+  /** Village meters in display order. */
   const METER_KEYS = ['morale', 'supply', 'security', 'faith', 'noble'];
 
   /** Horizontal bar for a village meter (0..100). */
@@ -93,48 +92,51 @@
 
   /**
    * Text input that commits on blur or Enter. Keeps typing snappy and avoids
-   * re-rendering the whole village on every keystroke.
+   * re-rendering the whole village on every keystroke. An empty value is not
+   * accepted: the field goes back to what it was.
    */
-  function InlineEdit({ value, onCommit, ariaLabel }) {
+  function InlineEdit({ value, onCommit, onFocus, ariaLabel }) {
     const [draft, setDraft] = useState(value);
-    React.useEffect(() => setDraft(value), [value]);
-    const commit = () => { if (draft !== value) onCommit(draft); };
+    useEffect(() => setDraft(value), [value]);
+    const commit = () => {
+      const next = draft.trim();
+      setDraft(next || value);
+      if (next && next !== value) onCommit(next);
+    };
     return html`
-      <input className="inline-edit" value=${draft} aria-label=${ariaLabel || ''}
+      <input className="inline-edit" value=${draft} aria-label=${ariaLabel}
              onChange=${e => setDraft(e.target.value)}
-             onBlur=${commit}
-             onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} />`;
+             onFocus=${onFocus} onBlur=${commit}
+             onKeyDown=${e => { if (e.key === 'Enter') e.target.blur(); }} />`;
   }
 
-  /** Translated quest status. */
+  /** Row of dots for a small number. */
+  const dots = n => '●'.repeat(n);
+
+  /** Quest status -> label key, in the order the buttons are shown. */
   const QUEST_STATUS = { open: 'qOpen', taken: 'qTaken', done: 'qDone', failed: 'qFailed' };
 
-  /** Localised quest title/hint depending on the interface language. */
-  function questText(quest, field) {
-    return DD.locale.getLang() === 'en' ? quest[field + 'En'] : quest[field + 'De'];
+  /** Quest title or hint in the interface language. */
+  const questText = (quest, field) => L({ de: quest[field + 'De'], en: quest[field + 'En'] });
+
+  /** Chronicle sentence in the interface language. */
+  const chronicleText = entry => L(entry);
+
+  /** Name of a villager by id, marked when they died (†) or left (✧). */
+  function personName(village, id) {
+    const person = findPerson(village, id);
+    const mark = !person || person.alive ? '' : (person.departed ? ' ✧' : ' †');
+    return nameOf(village, id) + mark;
   }
 
-  /** Localised chronicle sentence. */
-  function chronicleText(entry) {
-    return DD.locale.getLang() === 'en' ? entry.en : entry.de;
-  }
+  /** How many of the given villagers still live here; all of them without ids. */
+  const livingCount = (village, ids) =>
+    village.npcs.filter(n => n.alive && (!ids || ids.indexOf(n.id) >= 0)).length;
 
-  /** Villager display name, marked when dead or newly arrived. */
-  function personName(village, id, withMark) {
-    const p = village.npcs.find(n => n.id === id);
-    if (!p) return '?';
-    const name = p.first + ' ' + p.surname;
-    if (!withMark) return name;
-    if (!p.alive) return name + (p.departed ? ' ✧' : ' †');
-    return name;
-  }
-
-  /** Finds a villager object by id (null when missing). */
-  const findPerson = (village, id) => village.npcs.find(n => n.id === id) || null;
-
-  Object.assign(DD.ui, {
-    t, L, METER_KEYS, Meter, Badge, TraitChip, traitChips, traitNames,
-    Section, FilterBar, InlineEdit,
-    QUEST_STATUS, questText, chronicleText, personName, findPerson
-  });
+  DD.ui = {
+    html, t, L, METER_KEYS, Meter, Badge, TraitChip, traitChips, traitNames,
+    Section, FilterBar, InlineEdit, dots, QUEST_STATUS, questText, chronicleText,
+    personName, livingCount,
+    panels: {}   /* filled by the files in js/ui/panels, one per tab */
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

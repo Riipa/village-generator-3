@@ -29,10 +29,14 @@
   <script src="js/data/config.js"></script>
 
   <!-- Pure logic core: no DOM, same seed gives the same village. -->
+  <script src="js/core/util.js"></script>
   <script src="js/core/rng.js"></script>
   <script src="js/core/locale.js"></script>
   <script src="js/core/calendar.js"></script>
+  <script src="js/core/people.js"></script>
   <script src="js/core/quests.js"></script>
+  <script src="js/core/rumors.js"></script>
+  <script src="js/core/tavern.js"></script>
   <script src="js/core/generator.js"></script>
   <script src="js/core/simulation.js"></script>
   <script src="js/core/storage.js"></script>
@@ -41,10 +45,25 @@
   <script src="js/ui/common.js"></script>
   <script src="js/ui/villageMap.js"></script>
   <script src="js/ui/relationGraph.js"></script>
-  <script src="js/ui/tavernPanel.js"></script>
-  <script src="js/ui/tabs.js"></script>
+  <script src="js/ui/panels/overview.js"></script>
+  <script src="js/ui/panels/citizens.js"></script>
+  <script src="js/ui/panels/relations.js"></script>
+  <script src="js/ui/panels/houses.js"></script>
+  <script src="js/ui/panels/tavern.js"></script>
+  <script src="js/ui/panels/quests.js"></script>
+  <script src="js/ui/panels/chronicle.js"></script>
+  <script src="js/ui/sidebar.js"></script>
   <script src="js/ui/app.js"></script>
 
-  <script>DD.mount();</script>
+  <!-- Without React the interface files above cannot even be read, so the hint
+       has to come from here. -->
+  <script>
+    if (window.React && window.ReactDOM && window.htm) {
+      DD.mount();
+    } else {
+      DD.locale.setLang(DD.storage.load().settings.lang);
+      document.getElementById('root').textContent = DD.locale.t('needNet');
+    }
+  </script>
 </body>
 </html>

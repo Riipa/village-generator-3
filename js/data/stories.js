@@ -47,20 +47,22 @@
       ]
     },
 
-    /* Day-to-day events. Buckets are chosen by the current relation type. */
+    /* Day-to-day events. Buckets are chosen by the relation type and by whether
+       things got better or worse (see RELATION_BEATS in simulation.js).
+       A weather entry marked severe costs supply and morale. */
     events: {
       friendUp: [bi('{a} und {b} haben sich beim Bier ausgesöhnt.', '{a} and {b} reconciled over beer.'),
                  bi('{a} half {b} beim Dachdecken, ohne Bezahlung.', '{a} helped {b} re-roof, unpaid.')],
       friendDown: [bi('{a} steht nicht mehr zu {b}, seit die Zeche strittig ist.', '{a} no longer stands by {b} since the tab dispute.'),
                    bi('{a} und {b} reden nicht mehr – es ging um das Saatgut.', '{a} and {b} no longer speak – it was about seed grain.')],
-      feudUp: [bi('Die Fehde zwischen {a} und {b} ist beendet, besiegelt mit einem Handschlag.', 'The feud between {a} and {b} is over, sealed with a handshake.'),
-               bi('{a} zahlte {b} vor versammelter Gemeinde.', '{a} paid {b} before the assembled community.')],
-      feudDown: [bi('{a} warf {b} einen Stein an den Stall.', '{a} threw a stone at {b}’s byre.'),
+      feudEnded: [bi('Die Fehde zwischen {a} und {b} ist beendet, besiegelt mit einem Handschlag.', 'The feud between {a} and {b} is over, sealed with a handshake.')],
+      feudEased: [bi('{a} zahlte {b} vor versammelter Gemeinde.', '{a} paid {b} before the assembled community.')],
+      feudWorse: [bi('{a} warf {b} einen Stein an den Stall.', '{a} threw a stone at {b}’s byre.'),
                  bi('Man fand {b}s Vieh auf {a}s Weide. Es eskaliert.', '{b}’s cattle were found on {a}’s pasture. It escalates.')],
       romance: [bi('{a} wirbt um {b} – mit wenig Takt, viel Herz.', '{a} courts {b} – little tact, much heart.'),
                 bi('{a} und {b} trafen sich am Brunnen, obwohl es kalt war.', '{a} and {b} met at the well although it was cold.')],
-      debt: [bi('{a} leiht {b} Getreide für den Winter.', '{a} lends {b} grain for the winter.'),
-             bi('{b} drängt {a} wegen der alten Schulden.', '{b} presses {a} over the old debt.')],
+      debtUp: [bi('{a} leiht {b} Getreide für den Winter.', '{a} lends {b} grain for the winter.')],
+      debtDown: [bi('{b} drängt {a} wegen der alten Schulden.', '{b} presses {a} over the old debt.')],
       suspicion: [bi('{a} erzählt, {b} sei nachts am {place} gesehen worden.', '{a} claims {b} was seen at the {place} at night.')],
       neutral: [bi('{a} erzählte am Brunnen Neuigkeiten aus der Fremde.', '{a} told news from abroad at the well.'),
                 bi('Der Markttag brachte {a} gute Preise.', 'Market day brought {a} good prices.'),
@@ -68,7 +70,7 @@
       weather: [bi('Der Regen verwandelt die Straße in einen Bach.', 'The rain turns the street into a brook.'),
                 bi('Nebel liegt bis Mittag über dem {place}.', 'Fog lies over the {place} until noon.'),
                 bi('Frost sprengt die Brunnenrinne.', 'Frost splits the well trough.'),
-                bi('Ein Gewitter schlägt in die Scheune des {b} ein.', 'A storm strikes {b}’s barn.')]
+                Object.assign(bi('Ein Gewitter schlägt in die Scheune des {b} ein.', 'A storm strikes {b}’s barn.'), { severe: true })]
     },
 
     /* Events only used when the simulation is set to "living world". */

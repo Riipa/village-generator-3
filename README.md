@@ -17,7 +17,7 @@ node tools/dev-server.js 8014
 # dann im Browser: http://127.0.0.1:8014/index.html
 ```
 
-Der Entwicklungsserver ist ein statischer Server aus rund 60 Zeilen Node – er dient
+Der Entwicklungsserver ist ein statischer Server aus rund 30 Zeilen Node – er dient
 nur dazu, die Module über `http://` zu laden (über `file://` blockt der Browser das).
 
 ## Testen
@@ -49,20 +49,24 @@ js/data/            reine Daten, kein Code außer Zuordnung
   stories.js        Beziehungslinien, Gerüchte, Chronikfetzen
   config.js         Größenklassen, Werte-Würfel, Hausstände
 js/core/            Logik ohne DOM – identischer Seed, identisches Dorf
+  util.js           gemeinsame Helfer (Namen, Platzhalter füllen, clamp)
   rng.js            seeded RNG (pick, chance, weighted, sample)
-  locale.js         Sprachumschalter für die Oberfläche; Inhalte bleiben zweisprachig
+  locale.js         Sprachumschalter und Texte der Oberfläche
   calendar.js       eigener Kalender mit Monatsnamen
-  generator.js    → DD.generateVillage(seed, options)
-  simulation.js   → DD.simulation.advanceDays(dorf, tage, intensitaet)
+  people.js         Bewohner: Volk, Alter, Beruf, Charakter
   quests.js         Aufhänger erzeugen und bewerten
-  storage.js      StorageAdapter-Schnittstelle (jetzt: localStorage)
+  rumors.js         Gerüchte
+  tavern.js         Kneipe erzeugen, Gäste setzen
+  generator.js    → DD.generateVillage(options)
+  simulation.js   → DD.simulation.advanceDays(dorf, tage, intensitaet)
+  storage.js      StorageAdapter-Schnittstelle (jetzt: localStorage), Import, Reparatur
 js/ui/              React + htm, ohne Build-Schritt
-  app.js            Kopfzeile, Dorfliste, Formular, Tabs
-  tabs.js           Inhalt der Tabs
   common.js         wiederverwendete Bausteine (Abschnitte, Chips, Filter)
   villageMap.js     Dorfplan (SVG, klickbar)
   relationGraph.js  Beziehungsnetz
-  tavernPanel.js    Schankraum-Grundriss und Karten
+  panels/           ein Tab pro Datei
+  sidebar.js        Dorfliste und Formular
+  app.js            Kopfzeile, Tageszeile, Tabs, Speichern
 tools/
   smoke.js          Prüfprogramm für den Kern
   dev-server.js     statischer Server für die Entwicklung
@@ -92,15 +96,17 @@ tools/
   fest, dazu die häufigen Berufe und die Grundzeile der Chronik. Fremde Völker bleiben unter der
   eingestellten Grenze (höchstens 10 %); ein Haushalt bleibt unter einem Volk,
   einzelne Neuankömmlinge kommen als Fremde dazu.
-- **Charakter passt zu den Jahren.**züge, Geheimnisse und Ziele tragen eine Stufe:
+- **Charakter passt zu den Jahren.** Charakterzüge, Geheimnisse und Ziele tragen eine Stufe:
   1 = auch für Kinder plausibel, 2 = etwas, das ein Erwachsener getan hat,
-  3 = eine Vergangenheit, die Jahre braucht. Ein Fünfjähriger hat deshalb kein
-  gebrochenem Treueid – und keine zwei Charakterzüge.
+  3 = eine Vergangenheit, die Jahre braucht. Ein Fünfjähriger hat deshalb keinen
+  gebrochenen Treueid – und keine zwei Charakterzüge.
 - **Essenzielle Berufe.** Ein Dorf ohne Schmied, Priester oder Krämer ist nicht
   spielbar: fehlt einer, übernimmt der einflussreichste Erwachsene, der nicht schon
   einen essenziellen Beruf hält.
-- **Sprache.** Die Oberfläche ist DE/EN umschaltbar; generierte Inhalte werden
-  zweisprachig gespeichert, damit ein Sprachwechsel nach dem Würfeln nichts umwirft.
+- **Sprache.** Die Oberfläche ist DE/EN umschaltbar; Chronik, Quests, Gerüchte,
+  Speisekarte, Berufe und Züge werden zweisprachig gespeichert. Namen, Haltungen, Marotten,
+  Geheimnisse, Ziele sowie Haus- und Kneipentexte bleiben in der Sprache, in der gewürfelt
+  wurde (offene Entscheidung, siehe TRANSLATION-PLAN.md, Abschnitt 7).
 
 ## Daten pflegen
 
@@ -109,6 +115,18 @@ Neue Gerichte, Charakterzüge, Gebäude oder Namen gehören in die Dateien unter
 Sprachmuster ist überall gleich: `bi('deutscher Text', 'english text')`.
 Speicherstände bleiben abwärtskompatibel: Unbekannte Felder bekommen ihr
 Standardfeld, alte Schlüssel werden beim Laden umbenannt (zuletzt `race` → `species`).
+Lässt sich ein Speicherstand nicht vollständig lesen, bleibt das Original unter
+`dorfschmiede.villages.v1.backup` im Browserspeicher.
+
+## Stand 0.2.0
+
+- **Gleicher Seed, anderes Dorf als in 0.1.2:** Berufe folgen jetzt ihren Gewichten und
+  Geheimnisse dem Ton. Gespeicherte Dörfer bleiben, wie sie sind; erst „Zurücksetzen“
+  würfelt sie nach den neuen Regeln.
+- „Zurücksetzen“ stellt dieselben Bewohner wieder her, „Aus“ hält die Simulation wirklich an.
+- Dorfwerte pendeln sich um den Normalzustand ein, statt bei 0 oder 100 zu kleben.
+- Import ergänzt die Dorfliste, statt sie zu ersetzen.
+- Kern und Oberfläche in kleinere Module aufgeteilt.
 
 ## Stand 0.1.2
 
