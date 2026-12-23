@@ -45,10 +45,25 @@
   <script src="js/ui/common.js"></script>
   <script src="js/ui/villageMap.js"></script>
   <script src="js/ui/relationGraph.js"></script>
-  <script src="js/ui/tavernPanel.js"></script>
-  <script src="js/ui/tabs.js"></script>
+  <script src="js/ui/panels/overview.js"></script>
+  <script src="js/ui/panels/citizens.js"></script>
+  <script src="js/ui/panels/relations.js"></script>
+  <script src="js/ui/panels/houses.js"></script>
+  <script src="js/ui/panels/tavern.js"></script>
+  <script src="js/ui/panels/quests.js"></script>
+  <script src="js/ui/panels/chronicle.js"></script>
+  <script src="js/ui/sidebar.js"></script>
   <script src="js/ui/app.js"></script>
 
-  <script>DD.mount();</script>
+  <!-- Without React the interface files above cannot even be read, so the hint
+       has to come from here. -->
+  <script>
+    if (window.React && window.ReactDOM && window.htm) {
+      DD.mount();
+    } else {
+      DD.locale.setLang(DD.storage.load().settings.lang);
+      document.getElementById('root').textContent = DD.locale.t('needNet');
+    }
+  </script>
 </body>
 </html>

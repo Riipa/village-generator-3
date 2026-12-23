@@ -18,10 +18,12 @@ const TYPES = {
 };
 
 http.createServer((req, res) => {
-  const url = decodeURIComponent(req.url.split('?')[0]);
-  let file = path.join(ROOT, url === '/' ? 'index.html' : url);
+  let url;
+  try { url = decodeURIComponent(req.url.split('?')[0]); }
+  catch (err) { res.writeHead(400); res.end('bad url'); return; }
+  const file = path.join(ROOT, url === '/' ? 'index.html' : url);
   /* Anything outside the project folder is refused. */
-  if (!file.startsWith(ROOT)) { res.writeHead(403); res.end('no'); return; }
+  if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); res.end('no'); return; }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); res.end('not found: ' + url); return; }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });

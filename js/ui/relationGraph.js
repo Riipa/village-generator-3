@@ -5,8 +5,9 @@
    Without a selection the most influential villagers are shown instead. */
 (function (global) {
   'use strict';
-  const DD = global.DD || (global.DD = {});
-  const html = htm.bind(React.createElement);
+  const DD = global.DD;
+  const U = DD.ui;
+  const { html } = U;
 
   /* Stroke colour per relation type; kept in the UI layer, not in the data. */
   const REL_COLORS = {
@@ -22,10 +23,9 @@
    * onSelect: called with a villager id when a node is clicked
    */
   function RelationGraph({ village, focusId, onSelect }) {
-    const U = DD.ui;
     const size = 420, cx = size / 2, cy = size / 2, radius = 160;
 
-    const focus = focusId ? U.findPerson(village, focusId) : null;
+    const focus = focusId ? DD.util.findPerson(village, focusId) : null;
     /* Without a focus person: the three most influential villagers, side by side. */
     const centers = focus ? [focus]
       : village.npcs.filter(n => n.alive).sort((a, b) => b.influence - a.influence).slice(0, 3);
@@ -44,16 +44,13 @@
       pos[n.id] = { x: cx + Math.cos(a) * (centers.length > 1 ? 45 : 0),
                     y: cy + Math.sin(a) * (centers.length > 1 ? 45 : 0), center: true, person: n };
     });
-    const others = [];
-    links.forEach(r => {
-      const otherId = centerIds.has(r.a) ? r.b : r.a;
-      if (!pos[otherId]) others.push(otherId);
-    });
-    const uniqueOthers = others.filter((id, i) => others.indexOf(id) === i).slice(0, MAX_SPOKES);
-    uniqueOthers.forEach((id, i) => {
-      const a = (i / uniqueOthers.length) * Math.PI * 2 - Math.PI / 2;
+    const outerIds = new Set();
+    links.forEach(r => [r.a, r.b].forEach(id => { if (!pos[id]) outerIds.add(id); }));
+    const outer = Array.from(outerIds).slice(0, MAX_SPOKES);
+    outer.forEach((id, i) => {
+      const a = (i / outer.length) * Math.PI * 2 - Math.PI / 2;
       pos[id] = { x: cx + Math.cos(a) * radius, y: cy + Math.sin(a) * radius,
-                  center: false, person: U.findPerson(village, id) };
+                  center: false, person: DD.util.findPerson(village, id) };
     });
 
     return html`
@@ -78,7 +75,7 @@
               return html`
                 <g key=${id} className=${'node' + (p.center ? ' center' : '')}
                    onClick=${() => onSelect && onSelect(id)}>
-                  <title>${U.personName(village, id, true)} – ${U.L(p.person.jobName)}</title>
+                  <title>${U.personName(village, id)} – ${U.L(p.person.jobName)}</title>
                   <circle cx=${p.x} cy=${p.y} r=${p.center ? 16 : 11} />
                   <text x=${p.x} y=${p.y + (p.center ? 30 : 24)} textAnchor="middle" className="node-label">
                     ${p.person.first}
@@ -94,5 +91,5 @@
       </div>`;
   }
 
-  DD.ui.RelationGraph = RelationGraph;
+  U.RelationGraph = RelationGraph;
 })(typeof window !== 'undefined' ? window : globalThis);

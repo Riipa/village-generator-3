@@ -5,34 +5,15 @@
    makes React re-render and persists the document. */
 (function (global) {
   'use strict';
-  const DD = global.DD || (global.DD = {});
+  const DD = global.DD;
+  const U = DD.ui;
+  const { html, t } = U;
   const { useState, useEffect, useRef } = React;
-  const html = htm.bind(React.createElement);
-  const U = () => DD.ui;
 
   const TABS = ['overview', 'citizens', 'relations', 'houses', 'tavern', 'quests', 'chronicle'];
-  const SIZE_KEYS = ['weiler', 'dorf', 'groesserdorf', 'flecken'];
-  const TONE_KEYS = ['gemuetlich', 'angekratzt', 'duester'];
-  const REGION_KEYS = ['wald', 'fluss', 'huegel', 'gebirge', 'kueste', 'moor'];
-
-  /** Species record for an id, with a fallback so old saves never break the form. */
-  const speciesRec = id => DD.DATA.species.byId[id] || DD.DATA.species.byId[DD.DATA.species.defaultSpecies];
-
-  /** Blank form used when the user opens "new village".
-      Every default comes from the data files, not from this component. */
-  function blankForm() {
-    const size = DD.DATA.config.sizeProfiles.dorf;
-    const R = DD.DATA.species;
-    return {
-      seed: DD.randomSeed(), name: '', size: 'dorf', region: 'wald', tone: 'angekratzt',
-      species: R.defaultSpecies, outsider: R.defaultOutsider,
-      houses: size.houses, pop: size.pop
-    };
-  }
 
   /** Header bar: title, language, export/import. */
   function Header({ lang, onLang, onExport, onImportFile }) {
-    const t = DD.locale.t;
     const fileRef = useRef(null);
     return html`
       <header className="topbar">
@@ -53,109 +34,16 @@
           <button onClick=${onExport}>${t('export')} JSON</button>
           <button onClick=${() => fileRef.current.click()}>${t('import')}</button>
           <input ref=${fileRef} type="file" accept="application/json" className="hidden-file"
-                 onChange=${e => { const f = e.target.files[0]; if (f) onImportFile(f); e.target.value = ''; }} />
+                 onChange=${e => {
+                   if (e.target.files[0]) onImportFile(e.target.files[0]);
+                   e.target.value = '';
+                 }} />
         </div>
       </header>`;
   }
 
-  /** Sidebar: list of villages plus the "create new" form. */
-  function VillageList({ villages, activeId, onSelect, onRename, onDelete, onDuplicate, form, onForm, onCreate }) {
-    const t = DD.locale.t;
-    return html`
-      <aside className="sidebar">
-        <h2>${t('villages')}</h2>
-        <ul className="village-list">
-          ${villages.map(v => html`
-            <li key=${v.id} className=${v.id === activeId ? 'active' : ''}>
-              <button className="village-name" onClick=${() => onSelect(v.id)}>
-                <${U().InlineEdit} value=${v.name} onCommit=${name => onRename(v.id, name)} />
-              </button>
-              <span className="village-meta">${v.npcs.length} ${t('people')} · ${t('dayWord')} ${v.day}</span>
-              <span className="village-tools">
-                <button title=${t('duplicate')} onClick=${() => onDuplicate(v.id)}>⧉</button>
-                <button title=${t('del')} onClick=${() => onDelete(v.id)}>✕</button>
-              </span>
-            </li>`)}
-          ${!villages.length ? html`<li className="empty">${t('empty')}</li>` : null}
-        </ul>
-        <h2>${t('newVillage')}</h2>
-        <form className="create-form" onSubmit=${e => { e.preventDefault(); onCreate(); }}>
-          <label className="field">
-            <span>${t('seed')}</span>
-            <input value=${form.seed} onChange=${e => onForm({ seed: e.target.value })} />
-            <button type="button" title=${t('rollSeed')} onClick=${() => onForm({ seed: DD.randomSeed() })}>${t('dice')}</button>
-          </label>
-          <label className="field">
-            <span>${t('villageName')}</span>
-            <input value=${form.name} placeholder=${t('rollName')}
-                   onChange=${e => onForm({ name: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>${t('size')}</span>
-            <!-- Picking a size class also fills in its baseline for houses and
-                 population; both stay editable afterwards. -->
-            <select value=${form.size}
-                    onChange=${e => {
-                      const profile = DD.DATA.config.sizeProfiles[e.target.value];
-                      onForm({ size: e.target.value, houses: profile.houses, pop: profile.pop });
-                    }}>
-              ${SIZE_KEYS.map(k => html`<option key=${k} value=${k}>${DD.locale.text(DD.DATA.config.sizeProfiles[k].label)}</option>`)}
-            </select>
-          </label>
-          <label className="field">
-            <span>${t('region')}</span>
-            <select value=${form.region} onChange=${e => onForm({ region: e.target.value })}>
-              ${REGION_KEYS.map(k => html`<option key=${k} value=${k}>${DD.locale.text(DD.DATA.config.regions[k].label)}</option>`)}
-            </select>
-          </label>
-          <label className="field">
-            <span>${t('tone')}</span>
-            <select value=${form.tone} onChange=${e => onForm({ tone: e.target.value })}>
-              ${TONE_KEYS.map(k => html`<option key=${k} value=${k}>${DD.locale.text(DD.DATA.config.toneModifiers[k].label)}</option>`)}
-            </select>
-          </label>
-          <div className="field-row">
-            <label className="field">
-              <span>${t('mainSpecies')}</span>
-              <select value=${form.species} onChange=${e => onForm({ species: e.target.value })}>
-                ${DD.DATA.species.list.map(r => html`<option key=${r.id} value=${r.id}>${DD.locale.text(r.name)}</option>`)}
-              </select>
-            </label>
-            <label className="field">
-              <span>${t('outsiderShare')}</span>
-              <select value=${form.outsider} onChange=${e => onForm({ outsider: Number(e.target.value) })}>
-                ${DD.DATA.species.outsiderShares.map(s => html`<option key=${s.value} value=${s.value}>${DD.locale.text(s.label)}</option>`)}
-              </select>
-            </label>
-          </div>
-          <!-- The note of the chosen species explains what it changes about the
-               village; the second half states the hard 10 % cap. -->
-          <p className="hint">${DD.locale.text(speciesRec(form.species).note)} · ${t('outsiderNote')}</p>
-          <div className="field-row">
-            <label className="field">
-              <span>${t('houses')}</span>
-              <input type="number" min="3" max="60" value=${form.houses}
-                     onChange=${e => onForm({ houses: Number(e.target.value) })} />
-            </label>
-            <label className="field">
-              <span>${t('population')}</span>
-              <input type="number" min="8" max="400" value=${form.pop}
-                     onChange=${e => onForm({ pop: Number(e.target.value) })} />
-            </label>
-          </div>
-          <div className="field-row">
-            <button className="primary" type="submit">${t('create')}</button>
-            <!-- Clears the typed name so the generator rolls one instead. -->
-            <button className="link" type="button" onClick=${() => onForm({ name: '' })}>${t('rollName')}</button>
-          </div>
-        </form>
-      </aside>`;
-  }
-
   /** Bar above the tabs: current date, day steps, intensity, reset. */
   function SimBar({ village, onStep, onIntensity, onReset }) {
-    const t = DD.locale.t;
-    if (!village) return null;
     return html`
       <div className="simbar">
         <span className="sim-date">${t('simDay')} ${village.day} · ${DD.calendar.formatDate(village.day)}</span>
@@ -175,46 +63,49 @@
 
   /** The whole app. */
   function App() {
-    const t = key => DD.locale.t(key);
-    const initial = DD.storage.load();
+    const [initial] = useState(DD.storage.load);   /* read once, not on every render */
     const [villages, setVillages] = useState(initial.villages);
     const [activeId, setActiveId] = useState(initial.settings.activeId);
-    const [lang, setLang] = useState(initial.settings.lang || 'de');
+    const [lang, setLang] = useState(initial.settings.lang);
     const [tab, setTab] = useState('overview');
-    const [form, setForm] = useState(blankForm());
-    const [notice, setNotice] = useState('');
+    const [form, setForm] = useState(U.blankForm);
+    const [notice, setNotice] = useState(initial.damaged ? 'saveDamaged' : '');
+    const [saved, setSaved] = useState(true);
+    const noticeTimer = useRef(null);
 
     /* Labels are read while the tree is being built, so the language has to be
-       active before that: here for the stored setting on startup, and again
-       whenever the picker in the header changes lang. An effect would only run
-       after the render and leave parts of the interface in the old language. */
+       active before that. An effect would only run after the render and leave
+       parts of the interface in the old language. */
     DD.locale.setLang(lang);
+    useEffect(() => { document.documentElement.lang = DD.locale.getLang(); }, [lang]);
+
+    /* The document as it is stored and exported. */
+    const documentOf = () => ({ version: DD.storage.SCHEMA_VERSION, villages, settings: { lang, activeId } });
 
     /* Persist after every change, including the language and the open village. */
-    useEffect(() => {
-      DD.storage.save({ version: DD.storage.SCHEMA_VERSION, villages, settings: { lang, activeId } });
-    }, [villages, lang, activeId]);
+    useEffect(() => { setSaved(DD.storage.save(documentOf())); }, [villages, lang, activeId]);
 
     const active = villages.find(v => v.id === activeId) || villages[0] || null;
 
     /** Re-renders and saves; villages are mutated in place before calling this. */
-    const touch = () => setVillages(villages.slice());
+    const touch = () => setVillages(list => list.slice());
 
-    const flash = message => { setNotice(message); setTimeout(() => setNotice(''), 4000); };
-
-    const create = () => {
-      const village = DD.generateVillage(Object.assign({ lang }, form));
-      village.intensity = 1;
-      setVillages(villages.concat([village]));
-      setActiveId(village.id);
-      setForm(blankForm());
-      setTab('overview');
+    /** Shows a message for a few seconds. */
+    const flash = message => {
+      clearTimeout(noticeTimer.current);
+      setNotice(message);
+      noticeTimer.current = setTimeout(() => setNotice(''), 4000);
     };
 
-    const step = days => {
-      if (!active) return;
-      DD.simulation.advanceDays(active, days, active.intensity);
-      touch();
+    const open = village => {
+      setVillages(list => list.concat([village]));
+      setActiveId(village.id);
+    };
+
+    const create = () => {
+      open(DD.generateVillage(Object.assign({ lang }, form)));
+      setForm(U.blankForm());
+      setTab('overview');
     };
 
     const remove = id => {
@@ -224,96 +115,67 @@
       if (activeId === id) setActiveId(next.length ? next[0].id : null);
     };
 
-    const duplicate = id => {
-      const source = villages.find(v => v.id === id);
-      if (!source) return;
-      const copy = JSON.parse(JSON.stringify(source));
-      copy.id = 'v' + Date.now().toString(36);
-      copy.name = source.name + ' (2)';
-      copy.seed = source.seed + '-kopie';
-      setVillages(villages.concat([copy]));
-      setActiveId(copy.id);
-    };
-
     const rename = (id, name) => {
-      const v = villages.find(x => x.id === id);
-      if (!v || !name.trim()) return;
-      v.name = name.trim();
+      villages.find(v => v.id === id).name = name;
       touch();
     };
-
-    const exportAll = () => DD.storage.downloadJson(
-      { version: DD.storage.SCHEMA_VERSION, villages, settings: { lang, activeId } },
-      'dorfschmiede.json'
-    );
 
     const importFile = file => {
       const reader = new global.FileReader();
       reader.onload = () => {
-        try {
-          const doc = DD.storage.normalize(JSON.parse(String(reader.result)));
-          if (!doc.villages.length) { flash('JSON: ' + t('empty')); return; }
-          setVillages(doc.villages);
-          setActiveId(doc.villages[0].id);
-          flash(t('import') + ': ' + doc.villages.length);
-        } catch (err) {
-          flash('JSON ✕');
-        }
+        let imported;
+        try { imported = DD.storage.normalize(JSON.parse(String(reader.result))).villages; }
+        catch (err) { flash('importFailed'); return; }
+        if (!imported.length) { flash('importEmpty'); return; }
+        setVillages(list => DD.storage.mergeVillages(list, imported));
+        setActiveId(imported[0].id);
+        flash('importDone');
       };
       reader.readAsText(file);
     };
 
-    const Panel = DD.ui.panels[tab];
+    const Panel = U.panels[tab];
 
     return html`
       <div className="app">
-        <${Header} lang=${lang} onLang=${setLang} onExport=${exportAll} onImportFile=${importFile} />
+        <${Header} lang=${lang} onLang=${setLang} onImportFile=${importFile}
+          onExport=${() => DD.storage.downloadJson(documentOf(), 'dorfschmiede.json')} />
         <div className="body">
-          <${VillageList} villages=${villages} activeId=${active && active.id}
-            onSelect=${setActiveId} onRename=${rename} onDelete=${remove} onDuplicate=${duplicate}
+          <${U.Sidebar} villages=${villages} activeId=${active && active.id}
+            onSelect=${setActiveId} onRename=${rename} onDelete=${remove}
+            onDuplicate=${id => open(DD.simulation.duplicate(villages.find(v => v.id === id)))}
             form=${form} onForm=${patch => setForm(Object.assign({}, form, patch))}
             onCreate=${create} />
           <main className="content">
-            ${notice ? html`<p className="notice">${notice}</p>` : null}
+            ${saved ? null : html`<p className="notice">${t('saveFailed')}</p>`}
+            ${notice ? html`<p className="notice">${t(notice)}</p>` : null}
             ${active ? html`
-              <div className="village-head">
-                <h2>${active.name}</h2>
-                <span className="seed">${t('seed')}: ${active.seed}</span>
-              </div>
-              <${SimBar} village=${active}
-                onStep=${step}
-                onIntensity=${value => { active.intensity = value; touch(); }}
-                onReset=${() => { DD.simulation.resetSimulation(active); touch(); }} />
-              <nav className="tabs">
-                ${TABS.map(k => html`
-                  <button key=${k} className=${'tab' + (tab === k ? ' active' : '')}
-                          onClick=${() => setTab(k)}>${t('tab_' + k)}</button>`)}
-              </nav>
-              <${Panel} village=${active} onChange=${touch} onNavigate=${setTab} />`
+              <${React.Fragment}>
+                <div className="village-head">
+                  <h2>${active.name}</h2>
+                  <span className="seed">${t('seed')}: ${active.seed}</span>
+                </div>
+                <${SimBar} village=${active}
+                  onStep=${days => { DD.simulation.advanceDays(active, days); touch(); }}
+                  onIntensity=${value => { active.intensity = value; touch(); }}
+                  onReset=${() => { DD.simulation.resetSimulation(active); touch(); }} />
+                <nav className="tabs">
+                  ${TABS.map(k => html`
+                    <button key=${k} className=${'tab' + (tab === k ? ' active' : '')}
+                            onClick=${() => setTab(k)}>${t('tab_' + k)}</button>`)}
+                </nav>
+                <!-- The key gives every village fresh panels: ids like "h1" exist in
+                     each of them, so a selection must not carry over. -->
+                <${Panel} key=${tab + active.id} village=${active} onChange=${touch} onNavigate=${setTab} />
+              </${React.Fragment}>`
             : html`<p className="empty">${t('empty')}</p>`}
           </main>
         </div>
       </div>`;
   }
 
-  /** Boots the app once React and htm are available. */
-  function mount() {
-    const root = document.getElementById('root');
-    if (!global.React || !global.htm) {
-      root.innerHTML = '<p class="notice">' + DD.locale.t('needNet') + '</p>';
-      return;
-    }
-    ReactDomRoot.render(html`<${App} />`, root);
-  }
-
-  DD.mount = mount;
+  /** Starts the app. */
+  DD.mount = function () {
+    ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
-
-/* React 18 removed ReactDOM.render; createRoot is used when present. */
-var ReactDomRoot = (function () {
-  if (window.ReactDOM && window.ReactDOM.createRoot) {
-    const root = window.ReactDOM.createRoot(document.getElementById('root'));
-    return { render: el => root.render(el) };
-  }
-  return { render: (el, node) => window.ReactDOM.render(el, node) };
-})();

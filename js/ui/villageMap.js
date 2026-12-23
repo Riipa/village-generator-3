@@ -4,8 +4,9 @@
    while the village ages – only names and owners change. */
 (function (global) {
   'use strict';
-  const DD = global.DD || (global.DD = {});
-  const html = htm.bind(React.createElement);
+  const DD = global.DD;
+  const U = DD.ui;
+  const { html } = U;
 
   const BUILDING_ICONS = {
     kneipe: '🍺', tempel: '⛪', marktplatz: '🏮', brunnen: '💧', schmiede: '⚒', gemeindehaus: '📜',
@@ -16,12 +17,11 @@
 
   /**
    * Draws the plan.
-   * onSelect: called with { kind: 'house'|'building', item } when a marker is clicked
+   * onSelect: called with the id of a house or building when its marker is clicked
    * highlight: id of the currently selected object
    */
   function VillageMap({ village, highlight, onSelect }) {
     const M = DD.DATA.config.map;
-    const U = DD.ui;
     const houses = village.houses, buildings = village.buildings;
 
     const marker = (kind, item, r) => {
@@ -32,11 +32,11 @@
       return html`
         <g key=${kind + ':' + item.id}
            className=${'plot ' + kind + (active ? ' active' : '')}
-           onClick=${() => onSelect && onSelect({ kind, item })}>
+           onClick=${() => onSelect && onSelect(item.id)}>
           <title>${kind === 'building' ? U.L(item.name) : item.addr}</title>
           <circle cx=${item.plot.x} cy=${item.plot.y} r=${r} />
           ${label ? html`<text x=${item.plot.x} y=${item.plot.y + 4} className="plot-icon" textAnchor="middle">${label}</text>` : null}
-          ${kind === 'house' ? html`<text x=${item.plot.x} y=${item.plot.y + 3} className="plot-num" textAnchor="middle">${item.addr.replace(/\D+$/, '')}</text>` : null}
+          ${kind === 'house' ? html`<text x=${item.plot.x} y=${item.plot.y + 3} className="plot-num" textAnchor="middle">${item.addr.replace(/^\D+/, '')}</text>` : null}
         </g>`;
     };
 
@@ -57,5 +57,5 @@
       </div>`;
   }
 
-  DD.ui.VillageMap = VillageMap;
+  U.VillageMap = VillageMap;
 })(typeof window !== 'undefined' ? window : globalThis);
