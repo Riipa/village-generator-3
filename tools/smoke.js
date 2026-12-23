@@ -1,15 +1,16 @@
 /* Smoke test for the browser-free core (run it with the bundled node.exe):
      "C:\...\node.exe" tools/smoke.js
    No test framework: each ok() that fails prints a line and sets the exit code. */
+const fs = require('fs');
 const path = require('path');
-const DATA = f => require(path.join(__dirname, '..', 'js', 'data', f));
-const CORE = f => require(path.join(__dirname, '..', 'js', 'core', f));
 
-CORE('rng.js');
-CORE('locale.js');
-/* names.js must come first: it defines DD.util.bi used by the other data files. */
-DATA('names.js'); DATA('society.js'); DATA('tavern.js'); DATA('stories.js'); DATA('species.js'); DATA('config.js');
-CORE('calendar.js'); CORE('quests.js'); CORE('generator.js'); CORE('simulation.js'); CORE('storage.js');
+/* The load order comes from index.html, so a script that is missing or listed
+   too early there fails here as well. */
+const ROOT = path.join(__dirname, '..');
+const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+for (const [, file] of page.matchAll(/<script src="(js\/(?:data|core)\/[^"]+)"/g)) {
+  require(path.join(ROOT, file));
+}
 
 const DD = globalThis.DD;
 let failures = 0;
@@ -160,7 +161,7 @@ ok(Object.keys(byHouse).every(hid => {
   return head && byHouse[hid].every(n => n.householdRole === 'ledig' || n.species === head.species);
 }), 'partners and children follow the species of the household head');
 elfDorf.npcs.forEach(n => {
-  const rec = DD.speciesById(n.species);
+  const rec = DD.people.speciesById(n.species);
   ok(n.age >= 0 && n.age <= rec.max, 'age inside the life span of the species: ' + n.species + ' ' + n.age);
   ok(n.householdRole === 'kind' || n.age >= rec.adult, 'grown-up means adult for that species: ' + n.species + ' ' + n.age);
 });
@@ -182,7 +183,7 @@ ok(/dwarves/.test(dwarfDorf.chronicle[0].en), 'chronicle line names the species 
 const living = DD.generateVillage({ seed: 'leben', size: 'dorf', region: 'huegel', tone: 'angekratzt', species: 'halblinge', outsider: 0.05, lang: 'de' });
 DD.simulation.advanceDays(living, 100, 2);
 ok(living.npcs.every(n => !!R.byId[n.species]), 'every simulated inhabitant has a known species');
-ok(living.npcs.every(n => n.age <= DD.speciesById(n.species).max), 'ages stay inside the species span after 100 days');
+ok(living.npcs.every(n => n.age <= DD.people.speciesById(n.species).max), 'ages stay inside the species span after 100 days');
 /* Files from before species get the default species instead of an empty column. */
 const legacy = DD.storage.normalize({ villages: [{ seed: 'alt', npcs: [{ id: 'p1' }], houses: [] }] });
 ok(legacy.villages[0].species === R.defaultSpecies && legacy.villages[0].npcs[0].species === R.defaultSpecies,
@@ -206,8 +207,8 @@ soc0.traits.forEach(tr => ok(!tr.tier || (tr.tier >= 1 && tr.tier <= 3), 'trait 
 const noneLabel = DD.locale.LABELS.de.none;      /* the placeholder for "nothing yet" */
 function agePlausible(v, label) {
   v.npcs.forEach(n => {
-    const rec = DD.speciesById(n.species);
-    const stage = DD.lifeStage(n.age, rec);
+    const rec = DD.people.speciesById(n.species);
+    const stage = DD.people.lifeStage(n.age, rec);
     n.traits.forEach(id => {
       const tr = soc0.traits.find(x => x.id === id);
       ok(tr && (tr.tier || 1) <= stage,

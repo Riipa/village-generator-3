@@ -25,7 +25,7 @@
     const regionLabel = DD.DATA.config.regions[village.region].label;
     const toneLabel = DD.DATA.config.toneModifiers[village.tone].label;
     /* Species of the population and how many inhabitants belong to another one. */
-    const mainSpecies = DD.speciesById(village.species);
+    const mainSpecies = DD.people.speciesById(village.species);
     const foreign = village.npcs.filter(n => n.alive && n.species !== village.species).length;
 
     return html`
@@ -61,7 +61,7 @@
               <li key=${p.id}>
                 <strong>${U.personName(village, p.id, true)}</strong>
                 <span>${U.L(p.jobName)}</span>
-                <span className="muted">${U.L(DD.speciesById(p.species).single)} · ${U.L(p.politics)}</span>
+                <span className="muted">${U.L(DD.people.speciesById(p.species).single)} · ${U.L(p.politics)}</span>
               </li>`)}
           </ul>`
         })}
@@ -111,7 +111,7 @@
         const hay = [n.first, n.surname, U.L(n.jobName), U.L(n.secret), U.L(n.goal), n.politics,
                      U.traitNames(n.traits),
                      /* Searching "elf" or "zwerg" finds the inhabitants of that species. */
-                     U.L(DD.speciesById(n.species).name), U.L(DD.speciesById(n.species).single)]
+                     U.L(DD.people.speciesById(n.species).name), U.L(DD.people.speciesById(n.species).single)]
           .filter(Boolean).join(' ').toLowerCase();
         return hay.indexOf(q) >= 0;
       });
@@ -155,7 +155,7 @@
                 <!-- Species column: the note of the species sits in the title, and
                      anybody outside the main population is highlighted. -->
                 <td className=${n.species !== village.species ? 'foreign' : ''}
-                    title=${U.L(DD.speciesById(n.species).note)}>${U.L(DD.speciesById(n.species).single)}</td>
+                    title=${U.L(DD.people.speciesById(n.species).note)}>${U.L(DD.people.speciesById(n.species).single)}</td>
                 <td>${n.age}</td>
                 <td>${U.t('hh_' + n.householdRole)}</td>
                 <td>${U.L((DD.DATA.society.factions.find(f => f.id === n.faction) || { name: '' }).name)}</td>
@@ -168,7 +168,7 @@
                     <dl className="facts">
                       <dt>${U.t('household')}</dt><dd>${(village.houses.find(h => h.id === n.houseId) || {}).addr || U.t('none')}</dd>
                       <dt>${U.t('species')}</dt>
-                      <dd>${U.L(DD.speciesById(n.species).name)} <span className="muted">${U.L(DD.speciesById(n.species).note)}</span></dd>
+                      <dd>${U.L(DD.people.speciesById(n.species).name)} <span className="muted">${U.L(DD.people.speciesById(n.species).note)}</span></dd>
                       <dt>${U.t('politics')}</dt><dd>${n.politics || U.t('none')}</dd>
                       <dt>${U.t('trait')}</dt>
                       <dd className="traits">${n.traits.length ? U.traitChips(n.traits) : U.t('none')}</dd>

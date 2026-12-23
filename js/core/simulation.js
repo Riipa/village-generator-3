@@ -9,6 +9,8 @@
 (function (global) {
   'use strict';
   const DD = global.DD || (global.DD = {});
+  const { clamp, fullName, nameOf } = DD.util;
+  const P = DD.people;
   const stories = () => DD.DATA.stories;
   const soc = () => DD.DATA.society;
   const names = () => DD.DATA.names;
@@ -17,73 +19,8 @@
   /* All relation types the simulation can produce. */
   const REL_KEYS = ['friend', 'feud', 'kin', 'romance', 'debt', 'patron', 'mentor', 'neighbor', 'suspicion'];
 
-  /** Full display name of a villager, "?" if the id is unknown. */
-  function npcName(v, id) {
-    const n = v.npcs.find(x => x.id === id);
-    return n ? n.first + ' ' + n.surname : '?';
-  }
-
-  /**
-   * Living adults (children are never rumour-carriers or quest givers).
-   * Adult means adult for that species: a 90-year-old elf is still a child, a
-   * half-orc of 20 is not.
-   */
-  function adults(v) {
-    return v.npcs.filter(n => n.alive && n.householdRole !== 'kind' && n.age >= DD.personSpecies(v, n).adult);
-  }
-
-  function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
-
-  /** Label of a relation type in the given language. */
-  function relLabel(type, lang) { return DD.locale.LABELS[lang]['rel_' + type] || type; }
-
-  /**
-   * Rolls n fresh rumours, each filled with two living villagers, a place and
-   * a time of night. Returns plain strings for the current language; the
-   * German/English pair is re-rolled on demand, so old rumours are replaced
-   * rather than translated when the UI language changes.
-   */
-  function makeRumors(v, rng, n) {
-    const lang = DD.locale.getLang();
-    const S = stories();
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      const a = rng.pick(adults(v)), b = rng.pick(adults(v));
-      out.push(DD.quests.fill(rng.pick(S.rumors[lang]), {
-        a: a.first, b: b.first,
-        place: rng.pick(S.places[lang]),
-        night: rng.pick(S.nights[lang])
-      }));
-    }
-    return out;
-  }
-
-  /**
-   * Decides who sits at which table today and what they ordered. This is what
-   * makes the tavern floor plan worth looking at, so it is refreshed every day.
-   */
-  function seatTables(v, rng) {
-    const t = v.tavern;
-    if (!t) return;
-    const pool = t.regulars.map(id => v.npcs.find(n => n.id === id)).filter(n => n && n.alive);
-    const seats = [];
-    const dishes = t.menu.filter(m => m.cat !== 'Getraenk');
-    for (let table = 1; table <= t.tables; table++) {
-      const guests = [];
-      const k = rng.int(1, Math.min(3, Math.max(1, pool.length)));
-      for (let i = 0; i < k && pool.length; i++) {
-        const guest = pool.splice(rng.int(0, pool.length - 1), 1)[0];
-        if (!guest) continue;
-        const dish = rng.chance(0.75) && dishes.length ? rng.pick(dishes) : null;
-        const drink = t.drinks.length ? rng.pick(t.drinks) : null;
-        guests.push({ npcId: guest.id, name: guest.first + ' ' + guest.surname, dish, drink, mood: guest.goal });
-      }
-      seats.push({ table, guests });
-    }
-    t.seats = seats;
-    t.specials = rng.sample(t.menu.filter(m => m.cat === 'Hauptgericht' || m.cat === 'Suppe'), 2);
-    t.dayRumor = rng.chance(0.6) ? makeRumors(v, rng, 1)[0] : t.dayRumor || '';
-  }
+  /* What a relation turns into once its strength is used up. */
+  const FLIPPED = { friend: 'feud', feud: 'friend', suspicion: 'friend', romance: 'feud', debt: 'suspicion' };
 
   /** Appends a bilingual chronicle entry; the UI shows the one for its language. */
   function pushChronicle(v, day, kind, de, en, questId) {
@@ -92,8 +29,23 @@
     if (v.chronicle.length > limit) v.chronicle.splice(0, v.chronicle.length - limit);
   }
 
-  /** Moves one village meter, clamped to 0..100. */
-  function adjustMeter(v, key, delta) { v.meters[key] = clamp(v.meters[key] + delta, 0, 100); }
+  /** Fills a bilingual template and writes it to the chronicle. */
+  function chronicle(v, day, kind, template, map) {
+    pushChronicle(v, day, kind, DD.quests.fill(template.de, map), DD.quests.fill(template.en, map));
+  }
+
+  /** Rolls a quest hook and announces it in the chronicle. */
+  function announceQuest(v, rng, day, opts) {
+    const q = DD.quests.rollQuest(v, rng, opts);
+    pushChronicle(v, day, 'quest',
+      'Aufhänger: ' + q.titleDe + ' (' + q.giverName + ')',
+      'Hook: ' + q.titleEn + ' (' + q.giverName + ')', q.id);
+  }
+
+  /** Applies { meter: delta } to the village meters, clamped to 0..100. */
+  function adjustMeters(v, deltas) {
+    Object.keys(deltas).forEach(key => { v.meters[key] = clamp(v.meters[key] + deltas[key], 0, 100); });
+  }
 
   /**
    * One relation beat: two villagers interact, their relation grows or decays.
@@ -102,47 +54,139 @@
    * Tense relations can spawn a quest hook.
    */
   function relationEvent(v, rng, day, lang) {
-    const rels = v.relations;
-    if (!rels.length) return;
-    const rel = rng.pick(rels);
+    if (!v.relations.length) return;
+    const rel = rng.pick(v.relations);
     const pool = stories().events;
     let bucket = 'neutral', dir = 0;
     if (rel.type === 'friend') { bucket = rng.chance(0.7) ? 'friendUp' : 'friendDown'; dir = rng.chance(0.7) ? 1 : -1; }
     else if (rel.type === 'feud' || rel.type === 'suspicion') { bucket = rng.chance(0.4) ? 'feudUp' : 'feudDown'; dir = rng.chance(0.4) ? 1 : -1; }
     else if (rel.type === 'romance') { bucket = 'romance'; dir = rng.chance(0.6) ? 1 : -1; }
     else if (rel.type === 'debt') { bucket = 'debt'; dir = rng.chance(0.5) ? 1 : -1; }
-    const tpl = rng.pick(pool[bucket]);
-    const place = rng.pick(stories().places[lang]);
-    const names2 = { a: npcName(v, rel.a), b: npcName(v, rel.b), place };
+    const template = rng.pick(pool[bucket]);
+    const map = { a: nameOf(v, rel.a), b: nameOf(v, rel.b), place: rng.pick(stories().places[lang]) };
     rel.strength = clamp(rel.strength + dir, 0, 5);
     if (rel.strength === 0) {
-      const flip = { friend: 'feud', feud: 'friend', suspicion: 'friend', romance: 'feud', neighbor: 'feud' };
-      rel.type = flip[rel.type] || 'suspicion';
+      rel.type = FLIPPED[rel.type];
       rel.strength = rng.int(1, 2);
       rel.since = day;
       rel.note = lang === 'de' ? 'umgeschlagen' : 'turned';
     }
-    pushChronicle(v, day, 'relation',
-      DD.quests.fill(tpl.de, names2),
-      DD.quests.fill(tpl.en, names2));
-    adjustMeter(v, 'morale', dir);
-    if (rng.chance(0.18)) {
-      const q = DD.quests.rollQuest(v, rng, { fromEvent: day });
-      pushChronicle(v, day, 'quest',
-        'Aufhänger: ' + q.titleDe + ' (' + q.giverName + ')',
-        'Hook: ' + q.titleEn + ' (' + q.giverName + ')', q.id);
-    }
+    chronicle(v, day, 'relation', template, map);
+    adjustMeters(v, { morale: dir });
+    if (rng.chance(0.18)) announceQuest(v, rng, day, { fromEvent: day });
   }
 
   /** Weather / general flavour beat; bad weather costs supply and morale. */
   function weatherEvent(v, rng, day, lang) {
-    const tpl = rng.pick(stories().events.weather);
-    const map = { place: rng.pick(stories().places[lang]), b: rng.pick(adults(v)).first };
-    pushChronicle(v, day, 'weather', DD.quests.fill(tpl.de, map), DD.quests.fill(tpl.en, map));
+    const template = rng.pick(stories().events.weather);
+    const map = { place: rng.pick(stories().places[lang]), b: rng.pick(P.livingAdults(v)).first };
+    chronicle(v, day, 'weather', template, map);
     const season = DD.calendar.seasonOf(day);
-    if (/brand|storm|blacken/i.test(tpl.en)) { adjustMeter(v, 'supply', -4); adjustMeter(v, 'morale', -3); }
-    else if (season === 'summer' || season === 'autumn') adjustMeter(v, 'supply', 2);
+    if (template.severe) adjustMeters(v, { supply: -4, morale: -3 });
+    else if (season === 'summer' || season === 'autumn') adjustMeters(v, { supply: 2 });
   }
+
+  /* --- permanent changes ------------------------------------------------- */
+
+  /** Puts a new inhabitant into a house. */
+  function moveIn(v, house, person) {
+    v.npcs.push(person);
+    house.members.push(person.id);
+  }
+
+  /** Id for somebody who joins after the founding day. */
+  function newcomerId(v, day) { return 'p' + (v.npcs.length + 1) + '_' + day; }
+
+  /**
+   * One handler per life event. Each one changes the village and returns the
+   * placeholders for its chronicle line, or null when the event cannot happen.
+   */
+  const LIFE_EVENTS = {
+    death(v, rng, day) {
+      /* Old age follows the species: an elf is old at 520, a half-orc at 45. */
+      const adults = P.livingAdults(v);
+      const elders = adults.filter(n => n.age >= P.speciesOf(v, n).elder);
+      const person = rng.pick(elders.length ? elders : adults);
+      if (!person) return null;
+      person.alive = false;
+      person.leftDay = day;
+      return { a: fullName(person) };
+    },
+
+    birth(v, rng, day) {
+      const lang = DD.locale.getLang();
+      const house = rng.pick(v.houses);
+      /* A child follows the species of the household head. */
+      const head = v.npcs.find(n => house.members.indexOf(n.id) >= 0 && n.householdRole === 'haupt');
+      const first = rng.pick(names().maleNames[lang].concat(names().femaleNames[lang]));
+      const child = {
+        id: newcomerId(v, day), first, surname: house.surname, sex: rng.chance(0.5) ? 'm' : 'w', age: 0,
+        species: P.speciesOf(v, head).id,
+        job: 'kinder', jobName: { de: 'Kind', en: 'Child' }, faction: 'frei', influence: 0, wealth: 0,
+        politics: '', traits: [], quirks: [], secret: '', goal: DD.locale.LABELS[lang].none,
+        householdRole: 'kind', houseId: house.id, favoritePlace: 'house', mood: 1,
+        alive: true, arrivedDay: day, leftDay: null
+      };
+      moveIn(v, house, child);
+      return { a: nameOf(v, rng.pick(house.members)), child: first };
+    },
+
+    arrival(v, rng, day) {
+      const lang = DD.locale.getLang();
+      const S = DD.DATA.species;
+      const trade = rng.pick(soc().professions.filter(p => !p.regions || p.regions.indexOf(v.region) >= 0));
+      const house = rng.pick(v.houses);
+      const surname = rng.pick(names().surnames[lang]);
+      const first = P.rollFirstName(rng, rng.chance(0.5) ? 'm' : 'w');
+      /* Newcomers mostly belong to the population of the village; from time to
+         time one of them arrives from another species. */
+      const share = clamp(typeof v.outsiderShare === 'number' ? v.outsiderShare : S.defaultOutsider, 0, S.maxOutsider);
+      const species = (share > 0 && rng.chance(share) && P.rollOtherSpecies(rng, v.species)) || P.speciesById(v.species);
+      const age = rng.int(species.adult, species.adult + Math.round((species.max - species.adult) * 0.55));
+      /* A stranger brings a past with them, but only one their own years allow. */
+      const stage = P.lifeStage(age, species);
+      const newcomer = {
+        id: newcomerId(v, day), first, surname, sex: rng.chance(0.5) ? 'm' : 'w', age,
+        species: species.id,
+        job: trade.id, jobName: trade.name,
+        faction: trade.faction || 'frei', influence: 0, wealth: rng.int(0, 1),
+        politics: rng.pick(soc().politics[lang]), traits: P.rollTraits(rng, stage),
+        quirks: [rng.pick(soc().quirks[lang])],
+        secret: P.rollBackstory(rng, soc().secrets, stage),
+        goal: P.rollBackstory(rng, soc().goals, stage),
+        householdRole: 'ledig', houseId: house.id,
+        favoritePlace: 'tavern', mood: 0, alive: true, arrivedDay: day, leftDay: null
+      };
+      moveIn(v, house, newcomer);
+      return { a: fullName(newcomer) };
+    },
+
+    departure(v, rng, day) {
+      const person = rng.pick(P.livingAdults(v));
+      if (!person) return null;
+      person.alive = false;
+      person.leftDay = day;
+      person.departed = true;   /* left, not dead */
+      return { a: fullName(person) };
+    },
+
+    build(v, rng, day, lang) {
+      const plan = rng.pick(soc().buildings.filter(b => !b.essential));
+      v.buildings.push({
+        id: 'b' + (v.buildings.length + 1) + '_' + day, type: plan.id, name: plan.name,
+        ownerId: null,
+        note: (lang === 'de' ? 'im Bau seit ' : 'under construction since ') + day,
+        plot: { x: rng.int(30, cfg().map.width - 30), y: rng.int(120, 340) }
+      });
+      return { building: plan.name[lang] };
+    },
+
+    blight() { return {}; }
+  };
+
+  /** Events without a structural effect only name one villager. */
+  const namesOneVillager = (v, rng) => ({ a: rng.pick(P.livingAdults(v)).first });
+  LIFE_EVENTS.fire = LIFE_EVENTS.fair = LIFE_EVENTS.noble = namesOneVillager;
 
   /**
    * Structural change in the village: deaths, births, newcomers, departures,
@@ -152,129 +196,60 @@
    */
   function lifeEvent(v, rng, day, lang) {
     const S = stories();
-    const langNow = DD.locale.getLang();
     const kind = rng.weighted(S.lifeEventWeights);
-    const map = { place: rng.pick(S.places[lang]) };
-
-    if (kind === 'death') {
-      /* Old age follows the species: an elf is old at 520, a half-orc at 45. */
-      const elders = adults(v).filter(n => n.age >= DD.personSpecies(v, n).elder);
-      const n = elders.length ? rng.pick(elders) : rng.pick(adults(v));
-      if (!n) return;
-      n.alive = false; n.leftDay = day;
-      map.a = n.first + ' ' + n.surname;
-      adjustMeter(v, 'morale', -8); adjustMeter(v, 'faith', -2);
-    } else if (kind === 'birth') {
-      const house = rng.pick(v.houses);
-      /* A child follows the species of the household head. */
-      const head = v.npcs.find(x => house.members.indexOf(x.id) >= 0 && x.householdRole === 'haupt');
-      const childSpecies = DD.personSpecies(v, head || { species: v.species });
-      const first = rng.pick(names().maleNames[langNow].concat(names().femaleNames[langNow]));
-      const id = 'p' + (v.npcs.length + 1) + '_' + day;
-      v.npcs.push({
-        id, first, surname: house.surname, sex: rng.chance(0.5) ? 'm' : 'w', age: 0,
-        species: childSpecies.id,
-        job: 'kinder', jobName: { de: 'Kind', en: 'Child' }, faction: 'frei', influence: 0, wealth: 0,
-        politics: '', traits: [], quirks: [], secret: '', goal: DD.locale.LABELS[langNow].none,
-        householdRole: 'kind', houseId: house.id, favoritePlace: 'house', mood: 1,
-        alive: true, arrivedDay: day, leftDay: null
-      });
-      house.members.push(id);
-      map.a = npcName(v, rng.pick(house.members) || id);
-      map.child = first;
-      adjustMeter(v, 'morale', 5);
-    } else if (kind === 'arrival') {
-      const pool = soc().professions.filter(p => !p.regions || p.regions.indexOf(v.region) >= 0);
-      const job = rng.pick(pool);
-      const house = rng.pick(v.houses);
-      const surname = rng.pick(names().surnames[langNow]);
-      const first = rng.pick(rng.chance(0.5) ? names().maleNames[langNow] : names().femaleNames[langNow]);
-      const id = 'p' + (v.npcs.length + 1) + '_' + day;
-      /* Newcomers mostly belong to the population of the village; from time to
-         time one of them arrives from another species, within the 10 % cap. */
-      const R = DD.DATA.species;
-      const share = clamp(typeof v.outsiderShare === 'number' ? v.outsiderShare : R.defaultOutsider, 0, R.maxOutsider);
-      const others = R.list.filter(r => r.id !== v.species);
-      const newcomerSpecies = (share > 0 && others.length && rng.chance(share))
-        ? DD.speciesById(rng.weighted(others.map(r => [r.id, r.weight])))
-        : DD.speciesById(v.species);
-      const grownUp = newcomerSpecies.adult + Math.round((newcomerSpecies.max - newcomerSpecies.adult) * 0.55);
-      const newcomerAge = rng.int(newcomerSpecies.adult, grownUp);
-      /* A stranger brings a past with them, but only one their own years allow:
-         the same life-stage check the generator uses for the founding villagers. */
-      const stage = DD.lifeStage(newcomerAge, newcomerSpecies);
-      v.npcs.push({
-        id, first, surname, sex: rng.chance(0.5) ? 'm' : 'w', age: newcomerAge,
-        species: newcomerSpecies.id,
-        job: job.id, jobName: job.name,
-        faction: job.faction || 'frei', influence: 0, wealth: rng.int(0, 1),
-        politics: rng.pick(soc().politics[langNow]), traits: DD.traitsFor(rng, stage),
-        quirks: [rng.pick(soc().quirks[langNow])],
-        secret: DD.backstoryFor(rng, soc().secrets, stage, langNow),
-        goal: DD.backstoryFor(rng, soc().goals, stage, langNow),
-        householdRole: 'ledig', houseId: house.id,
-        favoritePlace: 'tavern', mood: 0, alive: true, arrivedDay: day, leftDay: null
-      });
-      house.members.push(id);
-      map.a = first + ' ' + surname;
-      adjustMeter(v, 'morale', 3);
-    } else if (kind === 'departure') {
-      const n = rng.pick(adults(v));
-      if (!n) return;
-      n.alive = false; n.leftDay = day; n.departed = true;   /* left, not dead */
-      map.a = n.first + ' ' + n.surname;
-      adjustMeter(v, 'supply', -2);
-    } else if (kind === 'build') {
-      const plan = rng.pick(soc().buildings.filter(b => !b.essential)) || soc().buildings[0];
-      v.buildings.push({
-        id: 'b' + (v.buildings.length + 1) + '_' + day, type: plan.id, name: plan.name,
-        ownerId: null,
-        note: (lang === 'de' ? 'im Bau seit ' : 'under construction since ') + day,
-        plot: { x: rng.int(30, cfg().map.width - 30), y: rng.int(120, 340) }
-      });
-      map.building = plan.name[lang];
-      adjustMeter(v, 'morale', 4);
-    } else if (kind === 'fire') {
-      map.a = rng.pick(adults(v)).first;
-      adjustMeter(v, 'supply', -8); adjustMeter(v, 'morale', -6); adjustMeter(v, 'security', -3);
-    } else if (kind === 'fair') {
-      map.a = rng.pick(adults(v)).first;
-      adjustMeter(v, 'supply', 6); adjustMeter(v, 'morale', 5);
-    } else if (kind === 'noble') {
-      map.a = rng.pick(adults(v)).first;
-      adjustMeter(v, 'noble', -6); adjustMeter(v, 'morale', -4);
-    } else if (kind === 'blight') {
-      adjustMeter(v, 'supply', -12); adjustMeter(v, 'morale', -6);
-    }
-    pushChronicle(v, day, 'life', DD.quests.fill(S.lifeEvents[kind].de, map), DD.quests.fill(S.lifeEvents[kind].en, map));
+    const place = rng.pick(S.places[lang]);
+    const map = LIFE_EVENTS[kind](v, rng, day, lang);
+    if (!map) return;
+    adjustMeters(v, cfg().lifeEventMeters[kind]);
+    chronicle(v, day, 'life', S.lifeEvents[kind], Object.assign({ place }, map));
   }
 
-  /**
-   * Quest upkeep: hooks that were never picked up expire, because a village
-   * that is left alone does not wait for the party. New hooks keep appearing
-   * at the rate set by the intervention level.
-   */
-  function settleQuests(v, rng, day, lang) {
-    const T = cfg().simTuning;
+  /* --- the daily round --------------------------------------------------- */
+
+  /** Hooks whose day has come fail: a village does not wait for the party. */
+  function expireQuests(v, day) {
     v.quests.forEach(q => {
-      if (q.status !== 'open' && q.status !== 'taken') return;
-      if (q.dueDay <= day) {
-        q.status = 'failed';
-        q.settledDay = day;
-        pushChronicle(v, day, 'quest',
-          'Der Aufhänger „' + q.titleDe + '“ ist verstrichen.',
-          'The hook “' + q.titleEn + '” has passed.', q.id);
-      }
+      if ((q.status !== 'open' && q.status !== 'taken') || q.dueDay > day) return;
+      q.status = 'failed';
+      q.settledDay = day;
+      pushChronicle(v, day, 'quest',
+        'Der Aufhänger „' + q.titleDe + '“ ist verstrichen.',
+        'The hook “' + q.titleEn + '” has passed.', q.id);
     });
-    if (rng.chance(T.questChance[levelOf(v)])) {
-      const q = DD.quests.rollQuest(v, rng);
-      pushChronicle(v, day, 'quest', 'Aufhänger: ' + q.titleDe + ' (' + q.giverName + ')',
-        'Hook: ' + q.titleEn + ' (' + q.giverName + ')', q.id);
-    }
   }
 
-  /** Current intervention level of a village (0 = off, 1 = flavour, 2 = living). */
-  function levelOf(v) { return v.intensity == null ? 1 : v.intensity; }
+  /** The village celebrates; one of the local festivals. */
+  function festivalEvent(v, rng, day, lang) {
+    const festival = rng.pick(stories().festivals[lang]);
+    pushChronicle(v, day, 'festival',
+      'Fest: ' + festival + ' – das Dorf feiert, die Kneipe ist voll.',
+      'Festival: ' + festival + ' – the village celebrates, the tavern is packed.');
+    adjustMeters(v, { morale: 8, faith: 3 });
+  }
+
+  /** Everything that happens on one day. */
+  function simulateDay(v, day, level, lang) {
+    const T = cfg().simTuning;
+    const rng = new DD.Rng(v.seed + '|d' + day + '|i' + level);
+    v.day = day;
+
+    DD.tavern.seatTables(v, rng);
+    relationEvent(v, rng, day, lang);
+    if (rng.chance(T.secondRelationChance)) relationEvent(v, rng, day, lang);
+    if (rng.chance(T.weatherChance)) weatherEvent(v, rng, day, lang);
+
+    if (level >= 1) {
+      if (rng.chance(T.rumorChance[level])) v.rumors = DD.rumors.roll(v, rng, 3);
+      adjustMeters(v, { morale: rng.int(-2, 2), supply: rng.int(-3, 1) });
+    }
+    if (level >= 2) {
+      if (rng.chance(T.lifeEventChance)) lifeEvent(v, rng, day, lang);
+      if (rng.chance(T.festivalChance)) festivalEvent(v, rng, day, lang);
+    }
+    expireQuests(v, day);
+    if (rng.chance(T.questChance[level])) announceQuest(v, rng, day);
+    v.eventsSeen++;
+  }
 
   /**
    * Advances a village by n days.
@@ -284,38 +259,10 @@
    * Returns the same village object, mutated.
    */
   function advanceDays(v, n, intensity) {
-    const level = (intensity == null) ? levelOf(v) : intensity;
-    v.intensity = level;
-    const T = cfg().simTuning;
+    if (intensity != null) v.intensity = intensity;
+    if (v.intensity == null) v.intensity = 1;
     const lang = DD.locale.getLang();
-    for (let k = 0; k < n; k++) {
-      const day = v.day + 1;
-      const rng = new DD.Rng(v.seed + '|d' + day + '|i' + level);
-      v.day = day;
-
-      seatTables(v, rng);
-      relationEvent(v, rng, day, lang);
-      if (rng.chance(0.5)) relationEvent(v, rng, day, lang);
-      if (rng.chance(0.45)) weatherEvent(v, rng, day, lang);
-
-      if (level >= 1) {
-        if (rng.chance(T.rumorChance[level])) v.rumors = makeRumors(v, rng, 3);
-        adjustMeter(v, 'morale', rng.int(-2, 2));
-        adjustMeter(v, 'supply', rng.int(-3, 1));
-      }
-      if (level >= 2) {
-        if (rng.chance(0.16)) lifeEvent(v, rng, day, lang);
-        if (rng.chance(0.08)) {
-          const festival = rng.pick(stories().festivals[lang]);
-          pushChronicle(v, day, 'festival',
-            'Fest: ' + festival + ' – das Dorf feiert, die Kneipe ist voll.',
-            'Festival: ' + festival + ' – the village celebrates, the tavern is packed.');
-          adjustMeter(v, 'morale', 8); adjustMeter(v, 'faith', 3);
-        }
-      }
-      settleQuests(v, rng, day, lang);
-      v.eventsSeen++;
-    }
+    for (let k = 0; k < n; k++) simulateDay(v, v.day + 1, v.intensity, lang);
     return v;
   }
 
@@ -327,12 +274,8 @@
       species: v.params.species || v.species, outsider: v.outsiderShare
     });
     /* Keep the storage id, replace everything else. */
-    Object.assign(v, fresh, { id: v.id });
-    return v;
+    return Object.assign(v, fresh, { id: v.id });
   }
 
-  DD.simulation = {
-    advanceDays, resetSimulation, makeRumors, seatTables,
-    pushChronicle, npcName, relLabel, REL_KEYS
-  };
+  DD.simulation = { advanceDays, resetSimulation, REL_KEYS };
 })(typeof window !== 'undefined' ? window : globalThis);

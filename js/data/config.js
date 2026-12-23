@@ -80,17 +80,28 @@
     /* Price surcharge per tone, in copper pieces. */
     priceModifier: { gemuetlich: 0, angekratzt: 0, duester: 1 },
 
-    /* Daily simulation chances, per level of intervention (0..2).
-       relations: chance that a relation changes on a given day
-       event: chance that a world event is written to the chronicle
-       rumours: how many rumours are refreshed */
+    /* Daily simulation chances. Lists hold one value per level of
+       intervention (0 = off, 1 = flavour, 2 = living world). */
     simTuning: {
-      relationChance: [0, 0.16, 0.3],
+      secondRelationChance: 0.5,   /* one relation beat a day, sometimes two */
+      weatherChance: 0.45,
       questChance: [0, 0.06, 0.12],
-      rumorChance: [0, 0.25, 0.4],
-      /* Meters drift towards their baseline by at most this much per day. */
-      meterDrift: [0, 1, 2],
-      questsPerDay: { dorf: 1, weiler: 1, groesserdorf: 1, flecken: 2 }
+      rumorChance: [0, 0.25, 0.4], /* the rumours of the village are replaced */
+      lifeEventChance: 0.16,       /* living world only */
+      festivalChance: 0.08         /* living world only */
+    },
+
+    /* What each life event does to the village meters. */
+    lifeEventMeters: {
+      death: { morale: -8, faith: -2 },
+      birth: { morale: 5 },
+      arrival: { morale: 3 },
+      departure: { supply: -2 },
+      build: { morale: 4 },
+      fire: { supply: -8, morale: -6, security: -3 },
+      fair: { supply: 6, morale: 5 },
+      noble: { noble: -6, morale: -4 },
+      blight: { supply: -12, morale: -6 }
     },
 
     /* Map layout: village street runs horizontally between these x values. */

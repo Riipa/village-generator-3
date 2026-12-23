@@ -6,6 +6,7 @@
   'use strict';
   const DD = global.DD || (global.DD = {});
   const stories = () => DD.DATA.stories;
+  const { fullName } = DD.util;
 
   /** Quest ids are unique per village and stable across saves. */
   function nextId(v) {
@@ -22,12 +23,6 @@
   /** Replaces {a} {b} {place} {night} {child} {building} placeholders. */
   function fill(str, map) {
     return String(str).replace(/\{(\w+)\}/g, (m, k) => (map[k] != null ? map[k] : m));
-  }
-
-  /** Name of a villager by id, empty string if unknown. */
-  function npcName(v, id) {
-    const n = v.npcs.find(x => x.id === id);
-    return n ? n.first + ' ' + n.surname : '';
   }
 
   /**
@@ -61,7 +56,7 @@
       id: nextId(v),
       titleDe: tpl.t.de, titleEn: tpl.t.en,
       giverId: giver ? giver.id : null,
-      giverName: giver ? giver.first + ' ' + giver.surname : '',
+      giverName: giver ? fullName(giver) : '',
       placeKey: tpl.place,
       difficulty: tpl.diff,
       reward: tpl.reward,
@@ -76,13 +71,10 @@
     return quest;
   }
 
-  /** Creates the starting quests of a fresh village (count comes from the size class). */
+  /** Adds the starting quests to a fresh village (count comes from the size class). */
   function seedQuests(v, rng) {
-    const n = DD.DATA.config.sizeProfiles[v.size].quests;
-    const templates = rng.sample(stories().questTemplates, n);
-    const before = v.quests.length;
-    templates.forEach(tpl => rollQuest(v, rng, { tpl }));
-    return v.quests.slice(before);
+    const size = DD.DATA.config.sizeProfiles[v.size] || DD.DATA.config.sizeProfiles.dorf;
+    rng.sample(stories().questTemplates, size.quests).forEach(tpl => rollQuest(v, rng, { tpl }));
   }
 
   /** Changes quest status ('open' | 'taken' | 'done' | 'failed') from the UI. */
@@ -94,5 +86,5 @@
     return quest;
   }
 
-  DD.quests = { rollQuest, seedQuests, setStatus, npcName, fill, placeText };
+  DD.quests = { rollQuest, seedQuests, setStatus, fill, placeText };
 })(typeof window !== 'undefined' ? window : globalThis);

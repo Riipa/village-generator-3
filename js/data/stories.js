@@ -47,7 +47,8 @@
       ]
     },
 
-    /* Day-to-day events. Buckets are chosen by the current relation type. */
+    /* Day-to-day events. Buckets are chosen by the current relation type.
+       A weather entry marked severe costs supply and morale. */
     events: {
       friendUp: [bi('{a} und {b} haben sich beim Bier ausgesöhnt.', '{a} and {b} reconciled over beer.'),
                  bi('{a} half {b} beim Dachdecken, ohne Bezahlung.', '{a} helped {b} re-roof, unpaid.')],
@@ -68,7 +69,7 @@
       weather: [bi('Der Regen verwandelt die Straße in einen Bach.', 'The rain turns the street into a brook.'),
                 bi('Nebel liegt bis Mittag über dem {place}.', 'Fog lies over the {place} until noon.'),
                 bi('Frost sprengt die Brunnenrinne.', 'Frost splits the well trough.'),
-                bi('Ein Gewitter schlägt in die Scheune des {b} ein.', 'A storm strikes {b}’s barn.')]
+                Object.assign(bi('Ein Gewitter schlägt in die Scheune des {b} ein.', 'A storm strikes {b}’s barn.'), { severe: true })]
     },
 
     /* Events only used when the simulation is set to "living world". */
